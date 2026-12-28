@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>探探摊 · 三端正式版</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{
+  --red:#7A1F22;--red2:#A32C2E;--coral:#F2654C;--gold:#E8B84B;--mint:#57B894;--violet:#8C6FD6;
+  --ink:#2B2320;--muted:#8C8378;--line:#E6DFD6;
+  --glass:rgba(255,255,255,.66);--glass2:rgba(255,255,255,.86);--gl:rgba(255,255,255,.78);
+  --bd: rgba(255,255,255,.82);--sh:0 10px 34px rgba(122,31,34,.10),0 2px 8px rgba(44,35,32,.05);
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;scrollbar-width:none!important;-ms-overflow-style:none!important}
+*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;color:var(--ink);min-height:100vh;
+  display:flex;align-items:center;justify-content:center;gap:52px;padding:32px;
+  background:radial-gradient(900px 640px at 10% 12%,rgba(242,101,76,.26),transparent 62%),
+    radial-gradient(800px 620px at 90% 18%,rgba(232,184,75,.28),transparent 62%),
+    radial-gradient(840px 700px at 82% 88%,rgba(87,184,148,.26),transparent 62%),
+    radial-gradient(760px 640px at 14% 86%,rgba(140,111,214,.24),transparent 62%),
+    linear-gradient(135deg,#FDF6F0,#F3F7F6 48%,#FBF3EC);background-attachment:fixed}
+.orb{position:fixed;border-radius:50%;filter:blur(44px);opacity:.5;pointer-events:none;animation:fl 13s ease-in-out infinite}
+.orb.a{width:280px;height:280px;background:#F8A98F;left:5%;top:9%}.orb.b{width:250px;height:250px;background:#F6D98C;right:9%;top:15%;animation-delay:-4s}
+.orb.c{width:300px;height:300px;background:#9CDCC6;right:13%;bottom:7%;animation-delay:-7s}.orb.d{width:220px;height:220px;background:#C6B5F0;left:9%;bottom:9%;animation-delay:-10s}
+@keyframes fl{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(20px,-26px) scale(1.09)}}
+.stage{display:flex;flex-direction:column;align-items:center;gap:14px;position:relative;z-index:2}
+.phone{width:390px;height:844px;border-radius:52px;padding:10px;position:relative;
+  background:linear-gradient(150deg,rgba(255,255,255,.92),rgba(255,255,255,.38));border:1px solid rgba(255,255,255,.92);
+  box-shadow:0 42px 90px rgba(80,40,40,.22),0 8px 26px rgba(60,40,40,.12),inset 0 0 0 1px rgba(255,255,255,.6);
+  backdrop-filter:blur(30px)}
+.screen{width:100%;height:100%;border-radius:44px;overflow:hidden;position:relative;
+  background:linear-gradient(160deg,#FFF9F4,#FBF7F2 45%,#F4FAF8)}
+.screen::before{content:"";position:absolute;inset:-30%;pointer-events:none;
+  background:radial-gradient(320px 260px at 85% 8%,rgba(242,101,76,.13),transparent 62%),
+    radial-gradient(300px 260px at 8% 60%,rgba(232,184,75,.12),transparent 62%),
+    radial-gradient(340px 280px at 80% 92%,rgba(87,184,148,.13),transparent 62%)}
+.status{position:absolute;top:0;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 30px;z-index:60;font-size:14px;font-weight:700;color:var(--ink)}
+.status .caps{width:84px;height:29px;border-radius:15px;background:rgba(255,255,255,.64);border:1px solid rgba(255,255,255,.88);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:space-around}
+.status .caps i{width:15px;height:15px;border-radius:50%;border:1.6px solid #333;position:relative;display:block}
+.status .caps i::after{content:"";position:absolute;inset:3px;border-radius:50%;background:#333}
+.status .caps .dd{width:16px;height:4px;background:radial-gradient(circle at 3px 2px,#333 1.6px,transparent 1.8px) 0 0/6px 4px repeat-x}
+.app{position:absolute;inset:0;z-index:10}
+.view{position:absolute;inset:0;opacity:0;visibility:hidden;transform:translateY(11px);transition:opacity .3s var(--ease),transform .3s var(--ease),visibility .3s;overflow:hidden}
+.view.on{opacity:1;visibility:visible;transform:none}
+.wrap{position:absolute;top:52px;left:0;right:0;bottom:0;padding:0 20px 96px;overflow-y:auto;overscroll-behavior:contain}
+.wrap.nb{bottom:0}
+.glass{background:var(--glass);border:1px solid var(--bd);backdrop-filter:blur(22px) saturate(1.25);-webkit-backdrop-filter:blur(22px) saturate(1.25);box-shadow:var(--sh);border-radius:22px}
+.glass2{background:var(--glass2);border:1px solid #fff;backdrop-filter:blur(20px);box-shadow:var(--sh);border-radius:20px}
+.top{height:46px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);position:relative;z-index:6}
+.brand{font-size:18px;font-weight:800;color:var(--red);letter-spacing:1px}
+.loc{font-size:12px;color:var(--ink);font-weight:600;display:flex;align-items:center;gap:4px;cursor:pointer}
+.back{width:30px;height:30px;border-radius:50%;background:var(--glass);border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.back svg{width:17px;height:17px}.ttl{font-size:16px;font-weight:700}.lk{font-size:12px;color:var(--red);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.sec{display:flex;align-items:center;justify-content:space-between;margin:8px 2px 12px}.sec h3{font-size:15px;font-weight:800}.sec span{font-size:11px;color:var(--muted)}
+.btn{width:100%;height:46px;border-radius:23px;background:linear-gradient(135deg,var(--red),var(--coral));color:#fff;font-size:14px;font-weight:700;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 20px rgba(194,69,63,.26)}
+.btn.gh{background:rgba(44,35,32,.06);color:var(--ink);box-shadow:none;margin-top:9px}.btn.sm{height:36px;font-size:12px;width:auto;padding:0 14px}
+.row{display:flex;gap:10px}.row .btn{margin:0}
+.m{font-size:11px;color:var(--muted)}.g{font-size:12px;font-weight:700}
+.nav{position:absolute;left:0;right:0;bottom:0;height:76px;background:rgba(255,255,255,.74);backdrop-filter:blur(26px);border-top:1px solid rgba(255,255,255,.9);z-index:20}
+.nav .items{display:flex;height:100%;align-items:center;padding:0 10px}
+.nav .it{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);cursor:pointer;position:relative}
+.nav .it svg{width:20px;height:20px}.nav .it.on{color:var(--red);font-weight:700}
+.nav .it .dot{position:absolute;top:8px;right:calc(50% - 20px);background:var(--coral);color:#fff;font-size:9px;font-style:normal;border-radius:9px;padding:1px 5px}
+.fab{position:absolute;left:50%;top:-22px;transform:translateX(-50%);width:52px;height:52px;border-radius:26px;
+  background:linear-gradient(135deg,var(--red),var(--coral));color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  box-shadow:0 10px 26px rgba(194,69,63,.38),0 0 0 5px rgba(255,255,255,.72)}
+.fab svg{width:25px;height:25px}
+.map{position:relative;border-radius:20px;overflow:hidden;margin:0 -20px 14px;background:#ECEAE4;box-shadow:var(--sh);touch-action:none}
+.map .leaflet-container{width:100%;height:100%;background:#ECEAE4;font-family:inherit}
+.map .leaflet-control-attribution,.map .leaflet-control-zoom{display:none!important}
+.mk{display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.mk .d{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--red),var(--coral));color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(122,31,34,.4);border:2px solid #fff}
+.mk .t{font-size:10px;font-weight:700;color:var(--ink);background:rgba(255,255,255,.92);padding:2px 6px;border-radius:8px;white-space:nowrap;margin-top:3px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+.me-dot{position:relative;width:14px;height:14px;border-radius:50%;background:#3B6FD4;border:2px solid #fff;box-shadow:0 2px 8px rgba(59,111,212,.5)}
+.me-dot::after{content:"";position:absolute;inset:-8px;border-radius:50%;background:rgba(59,111,212,.22);animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+.mc{display:flex;gap:12px;padding:11px;margin-bottom:12px;cursor:pointer;position:relative;transition:transform .2s}.mc:active{transform:scale(.985)}
+.mc img{width:76px;height:76px;border-radius:15px;object-fit:cover;flex:none}.mc .if{flex:1;min-width:0;padding-top:2px}
+.mc h4{font-size:14px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:6px}.mc .rt{font-size:12px;color:var(--red);font-weight:700;margin-bottom:5px}.mc .tg{font-size:11px;color:var(--muted)}.mc .ds{font-size:11px;color:var(--muted);align-self:flex-start;flex:none;white-space:nowrap}
+.mc .acts{display:flex;align-items:center;gap:10px;margin-top:6px}
+.mc .act{display:flex;align-items:center;gap:3px;font-size:10px;color:var(--muted);cursor:pointer}
+.mc .act.on{color:var(--red)}.mc .act svg{width:13px;height:13px}
+.mc .rec{display:inline-block;background:linear-gradient(135deg,var(--red),var(--coral));color:#fff;font-size:9px;padding:2px 7px;border-radius:8px;vertical-align:middle;font-weight:700}
+.sortwrap{position:relative}
+.sortmenu{position:absolute;right:0;top:24px;background:rgba(255,255,255,.96);border:1px solid #fff;border-radius:14px;box-shadow:var(--sh);padding:6px;z-index:40;min-width:116px}
+.sortmenu div{padding:8px 11px;font-size:11px;border-radius:9px;cursor:pointer;white-space:nowrap}
+.sortmenu div.on{background:rgba(122,31,34,.1);color:var(--red);font-weight:700}
+.wf{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.wf .card{background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.82);backdrop-filter:blur(18px);border-radius:16px;overflow:hidden;cursor:pointer;box-shadow:0 8px 22px rgba(122,31,34,.08);transition:transform .2s;position:relative}
+.wf .card:active{transform:scale(.97)}
+.wf .card img{width:100%;height:104px;object-fit:cover;display:block}
+.wf .card.img-tall img{height:138px}
+.wf .card .bd{padding:10px 11px 12px}
+.wf .card .nmRow{display:flex;align-items:flex-start;gap:6px;justify-content:space-between;margin-bottom:7px}
+.wf .card h4{font-size:12.5px;font-weight:700;line-height:1.4;flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wf .card .urgeMini{flex:none;font-size:9px;font-weight:700;padding:4px 8px;border-radius:10px;background:linear-gradient(135deg,var(--red),var(--coral));color:#fff;white-space:nowrap;cursor:pointer;margin-top:1px;box-shadow:0 3px 8px rgba(194,69,63,.2)}
+.wf .card .urgeMini.done{background:rgba(44,35,32,.09);color:var(--muted);box-shadow:none}
+.wf .card .meta{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px;line-height:1.5}
+.wf .card .meta b{color:var(--red);font-size:11px}
+.wf .card .star{position:absolute;right:7px;top:7px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.86);display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer;color:#D6CEC4;backdrop-filter:blur(6px)}
+.wf .card.off{filter:grayscale(.85);opacity:.68}
+.wf .card .closed{position:absolute;left:7px;top:7px;background:rgba(43,35,32,.68);color:#fff;font-size:9px;padding:3px 7px;border-radius:9px;backdrop-filter:blur(4px)}
+.wf .card .cert{display:inline-block;font-size:9px;color:#36765A;background:rgba(87,184,148,.16);padding:2px 6px;border-radius:7px;margin-top:5px}
+.urgeBar{display:flex;align-items:center;gap:10px;padding:12px 14px;margin-bottom:14px;background:linear-gradient(135deg,rgba(122,31,34,.08),rgba(242,101,76,.07));border:1px solid rgba(242,101,76,.18);border-radius:16px}
+.urgeBar .ub{flex:1;min-width:0}.urgeBar .ub b{display:block;font-size:12px;color:var(--red);margin-bottom:3px}.urgeBar .ub span{font-size:10px;color:var(--muted)}
+.urgeBar .ubtn{flex:none;padding:8px 13px;border-radius:14px;border:0;background:linear-gradient(135deg,var(--red),var(--coral));color:#fff;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 5px 14px rgba(194,69,63,.24)}
+.urgeBar .ubtn.done{background:rgba(44,35,32,.10);color:var(--muted);box-shadow:none;cursor:default}
+.hr{display:flex;align-items:center;gap:11px;padding:10px 12px;margin-bottom:10px;cursor:pointer}.hr img{width:44px;height:44px;border-radius:11px;object-fit:cover;flex:none}
+.hr .nm{font-size:13px;font-weight:700;flex:1;display:flex;align-items:center;gap:5px}.hr .sb{font-size:11px;color:var(--muted)}
+.flame{width:13px;height:16px;flex:none}
+.dtabs{display:flex;gap:20px;border-bottom:1px solid var(--line);padding:2px 0 0;margin-bottom:15px;position:sticky;top:0;background:linear-gradient(180deg,#FFF9F4 78%,transparent);z-index:5}
+.dtabs span{font-size:13px;color:var(--muted);padding-bottom:9px;cursor:pointer;position:relative}
+.dtabs span.on{font-size:13px;color:var(--red);font-weight:800}
+.dtabs span.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--red);border-radius:2px}
+.hero{height:190px;border-radius:23px;margin-bottom:14px;position:relative;overflow:hidden;box-shadow:var(--sh)}.hero img{width:100%;height:100%;object-fit:cover}
+.hero .tag{position:absolute;bottom:11px;left:13px;font-size:10px;color:#fff;background:rgba(0,0,0,.24);padding:5px 10px;border-radius:12px;backdrop-filter:blur(8px)}
+.sname{font-size:20px;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.badge{font-size:10px;padding:4px 9px;border-radius:10px;background:rgba(87,184,148,.18);color:#36765A;font-weight:700}
+.badge.rest{background:rgba(140,131,120,.15);color:var(--muted)}
+.cmt{display:flex;gap:10px;padding:13px 0;border-bottom:1px solid rgba(230,223,214,.6)}
+.cmt .av{width:32px;height:32px;min-width:32px;border-radius:50%;background:linear-gradient(135deg,#F7E9E9,#E8D5D5);color:var(--red);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.cmt .bd{flex:1;min-width:0}.cmt .hd{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+.cmt .nk{font-size:12px;font-weight:700}.cmt .lv{font-size:9px;background:rgba(232,184,75,.25);color:#9A6F17;padding:1px 5px;border-radius:6px}
+.cmt .tm{font-size:10px;color:var(--muted);margin-left:auto}
+.cmt .tx{font-size:12.5px;line-height:1.55;margin-bottom:8px}
+.cmt .ph{display:flex;gap:6px;margin-bottom:8px}.cmt .ph img{width:66px;height:50px;border-radius:8px;object-fit:cover;cursor:zoom-in}
+.cmt .ft{display:flex;align-items:center;gap:8px}.cmt .lbl{font-size:10px;padding:3px 8px;border-radius:9px;background:rgba(122,31,34,.1);color:var(--red)}
+.cmt .lbl.g{background:rgba(44,35,32,.06);color:var(--muted)}
+.cmt .like{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);cursor:pointer}
+.cmt .like.on{color:var(--coral)}.cmt .like svg{width:15px;height:15px}
+.compose{position:absolute;left:0;right:0;bottom:0;padding:11px 20px 15px;background:rgba(255,255,255,.82);backdrop-filter:blur(26px);border-top:1px solid #fff;z-index:15}
+.compose .lb{font-size:11px;color:var(--muted);margin-bottom:8px}.chips{display:flex;gap:7px;margin-bottom:9px;overflow-x:auto}
+.cp{padding:7px 12px;border-radius:13px;font-size:11px;background:rgba(44,35,32,.05);color:var(--muted);white-space:nowrap;cursor:pointer;flex:none;transition:all .18s var(--ease)}
+.cp.add{border:1px dashed rgba(122,31,34,.35);color:var(--red);background:transparent}
+.cp.hi{background:linear-gradient(135deg,var(--red),var(--coral));color:#fff;box-shadow:0 4px 10px rgba(194,69,63,.25)}
+.inp{height:40px;border-radius:12px;background:rgba(44,35,32,.05);display:flex;align-items:center;padding:0 11px;gap:8px}
+.inp input{flex:1;border:0;background:transparent;outline:0;font-size:12px;color:var(--ink);font-family:inherit}.inp input::placeholder{color:var(--muted)}
+.inp .cam{width:20px;height:20px;cursor:pointer;flex:none}
+.inp .send{width:30px;height:30px;border-radius:15px;background:linear-gradient(135deg,var(--red),var(--coral));color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;box-shadow:0 4px 12px rgba(194,69,63,.3)}
+.inp .send svg{width:16px;height:16px}
+.prev{display:flex;gap:6px;margin-bottom:8px}.prev img{width:44px;height:44px;border-radius:8px;object-fit:cover}
+.ov{position:absolute;inset:0;z-index:100;display:flex;align-items:center;justify-content:center}
+.ov .mask{position:absolute;inset:0;background:rgba(28,22,20,.34);backdrop-filter:blur(5px)}
+.dlg{position:relative;width:80%;padding:26px 22px;border-radius:27px;text-align:center;background:rgba(255,255,255,.84);border:1px solid #fff;backdrop-filter:blur(34px) saturate(1.3);box-shadow:0 26px 70px rgba(60,30,30,.26)}
+.dlg h3{font-size:17px;margin-bottom:10px}.dlg p{font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:18px}
+.res{position:relative;width:76%;padding:30px 18px;border-radius:28px;text-align:center;background:rgba(255,255,255,.88);border:1px solid #fff;backdrop-filter:blur(34px);box-shadow:0 26px 70px rgba(60,30,30,.26)}
+.res .lamp{width:64px;height:64px;border-radius:50%;background:radial-gradient(circle,#FFF3D6 20%,#E8B84B 70%);margin:0 auto 16px;box-shadow:0 0 28px rgba(232,184,75,.55)}
+.res h3{font-size:16px;color:var(--red);margin-bottom:8px}.res p{font-size:12px;color:var(--muted)}
+.cring{position:absolute;left:50%;bottom:-56px;transform:translateX(-50%);width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);box-shadow:0 6px 18px rgba(0,0,0,.14)}
+.cring svg{width:18px;height:18px}
+.scanbox{position:relative;width:78%;padding:26px 20px;border-radius:26px;text-align:center;background:rgba(255,255,255,.9);border:1px solid #fff;backdrop-filter:blur(30px);box-shadow:0 26px 70px rgba(60,30,30,.26)}
+.scanbox .scanX{position:absolute;right:12px;top:12px;width:28px;height:28px;border-radius:50%;background:rgba(44,35,32,.06);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted)}
+.scanbox .scanX svg{width:15px;height:15px}
+.scanfr{width:150px;height:150px;margin:8px auto 18px;position:relative;border-radius:16px;background:linear-gradient(135deg,rgba(122,31,34,.06),rgba(242,101,76,.06))}
+.scanfr i{position:absolute;width:26px;height:26px;border:3px solid var(--red)}
+.scanfr i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-radius:10px 0 0 0}
+.scanfr i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-radius:0 10px 0 0}
+.scanfr i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-radius:0 0 0 10px}
+.scanfr i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-radius:0 0 10px 0}
+.scanfr b{position:absolute;left:8px;right:8px;top:20px;height:2px;background:linear-gradient(90deg,transparent,var(--coral),transparent);animation:sc 2s ease-in-out infinite}
+@keyframes sc{0%,100%{top:16px}50%{top:130px}}
+.share{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.share button{flex:1;height:44px;font-size:13px}
+.share .btn.gh{margin:0;background:rgba(44,35,32,.06);color:var(--ink);border:1px solid rgba(44,35,32,.05)}
+.dlg .share+.btn.gh{height:44px;margin:0;font-size:13px}
+.photoView{position:absolute;inset:0;background:rgba(20,16,15,.92);display:flex;align-items:center;justify-content:center;padding:22px;z-index:110;cursor:zoom-out}
+.photoView img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
+.splash{position:absolute;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  background:linear-gradient(160deg,#FFF9F4,#FBF4EE 55%,#F6FAF8);animation:spOut .35s ease .95s forwards}
+.splash .spLogo{width:72px;height:72px;border-radius:24px;background:linear-gradient(135deg,var(--red),var(--coral));color:#fff;font-size:26px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 14px 30px rgba(194,69,63,.3)}
+.splash .spName{font-size:19px;font-weight:800;color:var(--red);letter-spacing:2px}
+.splash .spSub{font-size:11px;color:var(--muted)}
+@keyframes spOut{to{opacity:0;visibility:hidden}}
+.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.cat{padding:8px 14px;border-radius:15px;font-size:12px;background:var(--glass);border:1px solid var(--bd);color:var(--muted);cursor:pointer;white-space:nowrap;transition:.2s;flex:none}
+.cat.hi{background:linear-gradient(135deg,var(--red),var(--coral));color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(194,69,63,.24)}
+.fld{margin-bottom:13px}.fld label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px}
+.fld input,.fld textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:13px;font-family:inherit;background:rgba(255,255,255,.7);outline:0;color:var(--ink)}
+.fld textarea{min-height:110px;resize:vertical}.fld input:focus,.fld textarea:focus{border-color:var(--red)}
+.pickBtn{display:inline-flex;align-items:center;justify-content:center;padding:9px 18px;border-radius:12px;background:rgba(122,31,34,.08);color:var(--red);font-size:12px;font-weight:700;cursor:pointer;border:1px dashed rgba(122,31,34,.35)}
+.prev img{position:relative}
+.notice{margin-top:16px;padding:13px 14px;border-radius:15px;background:rgba(255,255,255,.56);border:1px solid rgba(255,255,255,.8)}
+.notice h4{font-size:12px;margin-bottom:8px}.notice p{font-size:10px;color:var(--muted);line-height:1.9;margin:0}.hotline{font-size:11px;color:var(--red);margin-top:10px;font-weight:700}
+.li{display:flex;align-items:center;gap:11px;padding:13px 14px;margin-bottom:10px;cursor:pointer;font-size:13px}
+.li .ar{margin-left:auto;color:var(--muted)}
+.tagb{font-size:10px;padding:3px 8px;border-radius:9px;background:rgba(122,31,34,.1);color:var(--red);font-weight:700}
+.tagb.ok{background:rgba(87,184,148,.16);color:#36765A}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0 16px}
+.kp{padding:12px 8px;text-align:center}.kp b{display:block;font-size:20px;color:var(--red)}.kp span{font-size:10px;color:var(--muted)}
+.av{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--red),var(--coral));color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;flex:none;cursor:pointer}
+.av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.chk{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;margin-bottom:9px;font-size:13px;cursor:pointer}
+.toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%) translateY(10px);background:rgba(43,35,32,.84);color:#fff;padding:9px 16px;border-radius:20px;font-size:12px;white-space:nowrap;z-index:200;opacity:0;transition:.25s;pointer-events:none;backdrop-filter:blur(10px)}
+.side{width:300px;align-self:center;background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.86);border-radius:24px;padding:22px;backdrop-filter:blur(24px);box-shadow:var(--sh);font-size:12px;line-height:1.8;color:var(--ink)}
+.side h2{font-size:17px;color:var(--red);margin-bottom:12px}.side h4{font-size:12px;margin:14px 0 6px;color:var(--red)}
+.side p,.side li{font-size:11px;color:#5C534C}.side ul{padding-left:16px}
+.side .tag{display:inline-block;font-size:10px;background:rgba(122,31,34,.09);color:var(--red);padding:2px 8px;border-radius:9px;margin:0 4px 4px 0}
+@media(max-width:960px){.side{display:none}body{padding:14px}}
+</style>
+</head>
+<body>
+<div class="orb a"></div><div class="orb b"></div><div class="orb c"></div><div class="orb d"></div>
+<div class="stage">
+  <div class="phone"><div class="screen">
+    <div class="status"><span id="clock">19:24</span><span class="caps"><span class="dd"></span><i></i></span></div>
+    <div class="app" id="app"></div>
+    <div id="ovRoot"></div>
+    <div class="splash" id="splash"><div class="spLogo">探</div><div class="spName">探探摊</div><div class="spSub">今晚哪家好吃 · 真实评价</div></div>
+    <div class="toast" id="toast"></div>
+  </div></div>
+  <aside class="side">
+    <h2>探探摊 · 三端正式版</h2>
+    <p>毛玻璃清透活力风，顾客端／摊主端／管理者端全流程可点通。真实高德底图＋浏览器实时定位＋本地数据持久化。</p>
+    <h4>顾客端</h4>
+    <p>真实地图（可拖动、双指缩放、点标记选夜市）· 附近夜市多标准排序 · 夜市详情（概览／今晚热摊／街坊说三 tab 联动）· 逛摊瀑布流（多标准排序、休息中正式卡、盼你出摊）· 摊位页（简约评论＋点赞＋照片点击看大图＋自定义标签＋每日点亮一次＋未营业摊盼你出摊）· 举报反馈 · 消息（仅真实事件计数）· 我的（收藏／点赞／点亮／反馈／信息／设置）。</p>
+    <h4>摊主端</h4>
+    <p>我的摊即时回报 · 今晚盼你出摊（仅人数、不限身份、不计信誉分）· 公告（每日限一次，可修改，顾客端可见）· 评价回应 · 极简记账 · 有关进度。</p>
+    <h4>管理者端</h4>
+    <p>值班看板 · 待处理 · 现场巡查与结果回填（顾客与摊主同步）。</p>
+    <h4>操作提示</h4>
+    <ul>
+      <li>开屏后首次进入必弹身份选择；顾客登录全功能，游客登录仅可浏览、不能定位（手动选夜市）、收藏／点赞／标签／点亮／反馈／消息需绑定登录</li>
+      <li>点亮口径：到摊后发布至少一条评价（标签／文字／照片任一）即点亮，同一摊每人每天限一次；所有点亮数统一由真实记录累加</li>
+      <li>摊主需摊位信息核验，管理者需白名单工号＋核验码；解除绑定后重新绑定要再走核验</li>
+      <li>「我的」页点头像／昵称可直接编辑信息</li>
+      <li>分享按钮弹出分享面板；正式小程序通过 <b>wx.onShareAppMessage</b> 实现真实转发</li>
+      <li>地图接入高德在线瓦片，绑定登录后自动读取浏览器实时定位并做 WGS‑84→GCJ‑02 纠偏，夜市距离按真实位置重算；点顶部定位条可刷新。正式小程序用 <b>wx.getLocation</b> ＋地图组件</li>
+      <li>设置里有「重置演示数据」</li>
+    </ul>
+    <div><span class="tag">OpenID 微信身份标识</span><span class="tag">GCJ-02 国测局坐标</span><span class="tag">localStorage 本地存储</span></div>
+  </aside>
+</div>
+<script>
+/* ============ 数据 ============ */
+const PH='探探摊_assets/photos/';
+// 高德瓦片使用 GCJ-02（国测局坐标系）；台东夜市位于市北区台东三路
+const DB={
+  markets:[
+    {id:'m1',name:'台东夜市',photo:PH+'real-taidong.webp',rate:'4.6',lights:313,likes:186,rec:true,tag:'小吃快 · 热闹',dist:1.2,lat:36.0698,lng:120.3852,stalls:42},
+    {id:'m2',name:'台东恣儿街',photo:PH+'real-nightstreet.jpg',rate:'4.4',lights:96,likes:74,rec:false,tag:'小众 · 不挤',dist:1.4,lat:36.0681,lng:120.3806,stalls:18},
+    {id:'m3',name:'登州路啤酒街',photo:PH+'real-beerstreet.jpg',rate:'4.3',lights:128,likes:92,rec:true,tag:'啤酒 · 海鲜',dist:1.8,lat:36.0719,lng:120.3768,stalls:26}
+  ],
+  stalls:[
+    {id:'s1',name:'阿姐烤冷面',cat:'小吃',photo:PH+'real-coldnoodle.jpg',open:true,hot:true,scans:43,likes:18,rate:4.7,desc:'酱香浓郁 · 现烤现做',zone:'A区 08号'},
+    {id:'s2',name:'老王烤串',cat:'烧烤',photo:PH+'real-skewers.jpg',open:true,hot:true,scans:31,likes:12,rate:4.6,desc:'炭火现烤 · 肉质新鲜',zone:'A区 15号'},
+    {id:'s3',name:'糖水铺',cat:'饮品',photo:PH+'real-dessert.jpg',open:true,hot:true,scans:22,likes:9,rate:4.5,desc:'清甜解腻 · 不用等',zone:'B区 03号'},
+    {id:'s4',name:'灌汤包',cat:'小吃',photo:PH+'real-dumplings.jpg',open:true,hot:false,scans:17,likes:7,rate:4.4,desc:'现蒸热乎 · 汤汁足',zone:'B区 11号'},
+    {id:'s5',name:'海味生蚝摊',cat:'烧烤',photo:PH+'real-oyster.webp',open:false,hot:false,scans:8,likes:0,rate:4.2,desc:'今晚休息 · 明日出摊',zone:'C区 02号'},
+    {id:'s6',name:'手作汉堡',cat:'小吃',photo:PH+'food-burger.jpg',open:true,hot:false,scans:14,likes:5,rate:4.5,desc:'现做现煎',zone:'C区 09号'}
+  ],
+  reviews:[
+    {id:'r1',stall:'s1',avatar:'一闪',lv:9,likes:26,text:'蒜蓉生蚝现烤，酱刚好，值得再来',photos:[PH+'real-oyster.webp'],labels:['好吃','到摊'],time:'12 分钟前'},
+    {id:'r2',stall:'s1',avatar:'咕噜咕噜',lv:5,likes:8,text:'份量偏少，男生可能不够',photos:[],labels:['到摊'],time:'31 分钟前'},
+    {id:'r3',stall:'s1',avatar:'夜猫子',lv:14,likes:19,text:'第十次来了，还是那个味',photos:[PH+'real-coldnoodle.jpg',PH+'real-skewers.jpg'],labels:['好吃','到摊'],time:'1 小时前'},
+    {id:'r4',stall:'s2',avatar:'撸串王',lv:11,likes:22,text:'炭火味足，肉质新鲜，排队十来分钟',photos:[PH+'real-skewers.jpg'],labels:['新鲜','到摊'],time:'26 分钟前'},
+    {id:'r5',stall:'s3',avatar:'甜甜',lv:6,likes:15,text:'糖水清甜不腻，逛累了来一杯刚好',photos:[PH+'real-dessert.jpg'],labels:['不用等','到摊'],time:'48 分钟前'}
+  ],
+  feedbacks:[
+    {id:'f1',stall:'糖水铺',type:'食品安全',text:'食材不新鲜，我和家里人吃了当天一直拉肚子',status:'已收到',time:'19:02',canUndo:true},
+    {id:'f2',stall:'老王烤串',type:'卫生脏乱',text:'桌面油渍较多，建议加强清洁',status:'处理中',time:'昨天 20:15',canUndo:false}
+  ],
+  inspections:[
+    {id:'i1',stall:'糖水铺',type:'集中反馈',level:'急',done:false,desc:'2 小时内 3 条不同顾客反馈食材问题'},
+    {id:'i2',stall:'老王烤串',type:'直接反馈',level:'急',done:false,desc:'顾客选择涉及安全直接送达'}
+  ]
+};
+const S={mode:'guest',logged:false,view:'home',market:'m1',stall:'s1',cat:'全部',favs:[],favMarkets:[],likedRevs:[],likedMarkets:[],myLights:[],myReviews:[],litDays:{},customTags:[],
+  marketSort:'距离',stallSort:'热度',mTab:'hots',book:{income:'',cost:''},replies:[],overall:'',inspections:JSON.parse(JSON.stringify(DB.inspections)),
+  feedbacks:JSON.parse(JSON.stringify(DB.feedbacks)),profile:{nick:'微信用户',phone:'',avatar:'',realname:true},settings:{notice:true,locate:true},bound:{},geo:null,
+  onboarded:false,visitor:false,msgRead:false,verify:{},announce:'',announceDate:'',urges:{},myUrges:[]};
+function save(){try{localStorage.setItem('tantan_v3',JSON.stringify(S))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem('tantan_v3'));if(d){const wasLogged=d.logged===true;Object.assign(S,d);if(wasLogged)S.onboarded=true}}catch(e){}}
+function reset(){localStorage.removeItem('tantan_v3');location.reload()}
+load();
+/* ============ 工具 ============ */
+const app=document.getElementById('app'),ovRoot=document.getElementById('ovRoot');
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const S_=s=>document.getElementById(s);
+function toast(m){const t=S_('toast');t.textContent=m;t.style.opacity='1';t.style.transform='translateX(-50%) translateY(0)';clearTimeout(window._t);window._t=setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(-50%) translateY(10px)'},2200)}
+function setClock(){const d=new Date();S_('clock').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}setClock();setInterval(setClock,30000);
+function openOv(html){ovRoot.innerHTML='<div class="ov on"><div class="mask" onclick="closeOv()"></div>'+html+'</div>'}
+function closeOv(){ovRoot.innerHTML=''}
+function needLogin(action){if(!S.logged){openOv('<div class="dlg"><h3>请您先登录！</h3><p>'+(S.visitor?'当前为游客登录，仅可浏览；绑定登录后可'+action:'登录后即可'+action)+'</p><button class="btn" onclick="closeOv();goLogin()">微信快捷登录</button><button class="btn gh" onclick="closeOv()">暂不</button></div>');return true}return false}
+function viewPhoto(src){ovRoot.innerHTML='<div class="ov on"><div class="photoView" onclick="closeOv()"><img src="'+src+'" alt="评价照片"></div></div>'}
+function icon(n){const p={
+ home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ stalls:'<path d="M4 9h16l-1-5H5L4 9zm1 0v11h14V9M9 20v-6h6v6"/>',
+ msg:'<path d="M4 5h16v12H9l-5 4z"/>',
+ mine:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/>',
+ back:'<path d="M15 5l-7 7 7 7"/>',
+ scan:'<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4M4 12h16"/>',
+ cam:'<rect x="2" y="6" width="20" height="14" rx="3"/><circle cx="12" cy="13" r="4"/>',
+ send:'<path d="M3 11l17-7-7 17-2.5-7.5L3 11z"/><path d="M10.5 13.5L20 4"/>',
+ share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.3 10.8l7.4-4.2M8.3 13.2l7.4 4.2"/>',
+ heart:'<path d="M12 20s-7-4.6-7-9.8A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7 3.2C19 15.4 12 20 12 20Z"/>',
+ star:'<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9L12 3Z"/>',
+ x:'<path d="M4 4l12 12M16 4L4 16"/>'};
+ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+p[n]+'</svg>'}
+function navbar(active,mode){
+  const tabs=mode==='merchant'?[['today','今晚','home'],['review','评价','stalls'],['book','记账','msg'],['mine','我的','mine']]:
+    mode==='manager'?[['board','看板','home'],['pending','待处理','msg'],['inspect','巡查','stalls'],['mine','我的','mine']]:
+    [['home','首页','home'],['stalls','逛摊','stalls'],['msg','消息','msg'],['mine','我的','mine']];
+  const fab=mode==='guest'?'<div class="fab" onclick="openScan()">'+icon('scan')+'</div>':'';
+  return '<nav class="nav"><div class="items">'+tabs.map(t=>'<div class="it '+(active===t[0]?'on':'')+'" onclick="nav(\''+t[0]+'\')">'+icon(t[2])+t[1]+(S.logged&&t[0]==='msg'&&!S.msgRead&&S.feedbacks.some(f=>f.status==='已收到')?'<i class="dot">2</i>':'')+'</div>').join('')+'</div>'+fab+'</nav>';
+}
+function wrap(content,nb){return '<div class="wrap">'+content+'</div>'+(nb||'')}
+function rerenderKeep(){const old=document.querySelector('.view .wrap'),t=old?old.scrollTop:0;render();const nw=document.querySelector('.view .wrap');if(nw)nw.scrollTop=t}
+const HIST=[];
+function goBack(){const p=HIST.pop()||'home';S.view=p;save();render()}
+function nav(v){
+  if(!S.logged&&['msg','myfav','mylike','mylight','myfeedback','fdetail','myinfo','settings','setNotice','setLocate','setPrivacy','setAbout'].includes(v)){needLogin('查看该页面');return}
+  if(v==='home'){HIST.length=0}else if(S.view&&S.view!==v){HIST.push(S.view);if(HIST.length>20)HIST.shift()}
+  S.view=v;save();render();
+}
+const BACK='<div class="back" onclick="goBack()">'+icon('back')+'</div>';
+function backTo(v){HIST.length=0;S.view=v;save();render()}
+function backBar(label,to){return '<div class="top"><div class="back" onclick="backTo(\''+(to||'mine')+'\')">'+icon('back')+'</div><span class="ttl">'+(label||'')+'</span><span style="width:30px"></span></div>'}
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function litToday(sid){return S.litDays&&S.litDays[sid]===today()}
+function openShare(title){openOv('<div class="dlg"><h3>分享给朋友</h3><p style="text-align:center">'+esc(title||'探探摊 · 今晚哪家好吃')+'<br>让更多人看见这份真实评价</p>'+
+ '<div class="share"><button class="btn gh" onclick="doShare(\'微信好友\')">微信好友</button><button class="btn gh" onclick="doShare(\'朋友圈\')">朋友圈</button></div>'+
+ '<button class="btn gh" onclick="doShare(\'链接\')">复制分享链接</button></div>')}
+function doShare(ch){closeOv();toast('已生成'+ch+'分享内容；小程序上线后调起微信原生转发')}
+/* ============ 身份与认证 ============ */
+function canBind(mode){if(mode==='merchant')return !S.bound.manager;if(mode==='manager')return !S.bound.merchant;return true}
+function goLogin(){openOv('<div class="dlg"><h3>选择身份</h3><p>顾客为默认，登录后可收藏、点赞与点亮；摊主与管理者互斥，需核验绑定；游客仅可浏览</p>'+
+ ['顾客','摊主','管理者'].map((x,i)=>'<button class="btn '+(i?'gh':'')+'" onclick="pickAuth(\''+['guest','merchant','manager'][i]+'\')">'+x+'</button>').join('')+
+ '<button class="btn gh" onclick="doneAuth(\'visitor\')">游客登录</button></div>')}
+function pickAuth(mode){if(mode==='guest'){auth('guest');return}
+  if(!canBind(mode)){toast('该身份已与另一身份互斥，不能同时绑定');return}verifyBind(mode)}
+function auth(mode){closeOv();openOv('<div class="dlg"><h3>微信授权</h3><p>快捷登录 · 不填表 · 以 OpenID（微信身份标识）记录</p><button class="btn" onclick="doneAuth(\''+mode+'\')">授权并进入</button></div>')}
+function doneAuth(mode){
+  closeOv();S.onboarded=true;
+  if(mode==='visitor'){S.logged=false;S.visitor=true;S.mode='guest';S.geo=null;S.view='home';save();render();
+    toast('游客登录：仅可浏览，收藏/点赞/点亮需绑定登录；夜市需手动选择');return}
+  S.logged=true;S.visitor=false;S.mode=mode;
+  if(mode!=='guest'){S.bound={};S.bound[mode]=true}
+  save();nav(mode==='merchant'?'today':mode==='manager'?'board':'home');
+  if(mode==='guest'&&!S.geo)setTimeout(()=>locateMe(true),300);
+}
+function verifyBind(mode){const isM=mode==='merchant';
+  openOv('<div class="dlg"><h3>'+(isM?'摊主身份核验':'管理者身份核验')+'</h3><p>'+
+   (isM?'上线需提交营业执照／食品经营登记与健康证，经管理方审核后绑定。演示环境填写摊位信息完成核验。':'仅白名单账号可绑定，需工号与政务核验码；正式版由管理方后台审核＋双人复核。')+'</p>'+
+   (isM?'<div class="fld"><label>摊位号</label><input id="vZone" placeholder="例如：A区08号" value="A区08号"></div><div class="fld"><label>经营者姓名（与亮证一致）</label><input id="vOwner" placeholder="填写姓名"></div>':
+        '<div class="fld"><label>管理员工号（白名单）</label><input id="vStaff" placeholder="填写工号"></div><div class="fld"><label>政务核验码（演示任意4位）</label><input id="vCode" placeholder="例如：1234" maxlength="8"></div>')+
+   '<div class="row"><button class="btn gh" onclick="closeOv()">取消</button><button class="btn" onclick="doneVerify(\''+mode+'\')">提交核验</button></div></div>')}
+function doneVerify(mode){const isM=mode==='merchant';
+  const a=S_(isM?'vZone':'vStaff'),b=S_(isM?'vOwner':'vCode');
+  const av=(a&&a.value||'').trim(),bv=(b&&b.value||'').trim();
+  if(!av||!bv){toast('请填写完整核验信息');return}
+  if(!isM&&bv.length<4){toast('核验码至少 4 位');return}
+  S.verify=S.verify||{};S.verify[mode]={key:av,time:today()};auth(mode)}
+function switchTo(m){closeOv();S.mode=m;save();nav(m==='guest'?'home':m==='merchant'?'today':'board')}
+function switchIdentity(){
+  if(!S.logged){needLogin('切换身份');return}
+  const cur=({guest:'顾客',merchant:'摊主',manager:'管理者'}[S.mode]);
+  const bound=S.bound.merchant?'顾客＋摊主':(S.bound.manager?'顾客＋管理者':'顾客（未绑定职业身份）');
+  openOv('<div class="dlg"><h3>切换身份</h3><p>当前：'+cur+'　已绑定：'+bound+'<br>职业身份需核验绑定，摊主与管理者互斥</p>'+
+   ['顾客','摊主','管理者'].map((x,i)=>{const m=['guest','merchant','manager'][i];const isCur=S.mode===m;const ok=canBind(m);
+     const cls=isCur?'btn':'btn gh';
+     const act=isCur?'toast(\'已是当前身份\')':(ok?(m==='guest'?'switchTo(\'guest\')':'verifyBind(\''+m+'\')'):'toast(\'摊主与管理者不能同时绑定\')');
+     return '<button class="'+cls+'" onclick="'+act+'">'+x+(isCur?' · 当前':'')+(ok?'':' · 互斥')+'</button>'}).join('')+
+   (S.bound.merchant||S.bound.manager?'<button class="btn gh" style="font-size:11px" onclick="unbindConfirm()">解除职业身份绑定</button>':'')+'</div>')}
+function unbindConfirm(){openOv('<div class="dlg"><h3>解除职业身份绑定</h3><p>解除后将以顾客身份使用；若再次绑定摊主或管理者，需重新完成身份核验。</p><div class="row"><button class="btn gh" onclick="switchIdentity()">取消</button><button class="btn" onclick="closeOv();S.bound={};S.verify={};S.mode=\'guest\';save();nav(\'home\');toast(\'已解除职业身份绑定\')">确认解除</button></div></div>')}
+/* ============ 真实地图 + 实时定位 ============ */
+let MAP=null,ME_MARK=null;
+// 浏览器定位返回 WGS-84，高德底图为 GCJ-02，需按国测局算法纠偏
+function wgs2gcj(lat,lng){
+  const a=6378245.0,ee=0.00669342162296594323;
+  if(lng<72.004||lng>137.8347||lat<0.8293||lat>55.8271)return{lat,lng};
+  const x=lng-105.0,y=lat-35.0;
+  let dLat=-100+2*x+3*y+0.2*y*y+0.1*x*y+0.2*Math.sqrt(Math.abs(x));
+  dLat+=(20*Math.sin(6*x*Math.PI)+20*Math.sin(2*x*Math.PI))*2/3;
+  dLat+=(20*Math.sin(y*Math.PI)+40*Math.sin(y/3*Math.PI))*2/3;
+  dLat+=(160*Math.sin(y/12*Math.PI)+320*Math.sin(y*Math.PI/30))*2/3;
+  let dLng=300+x+2*y+0.1*x*x+0.1*x*y+0.1*Math.sqrt(Math.abs(x));
+  dLng+=(20*Math.sin(6*x*Math.PI)+20*Math.sin(2*x*Math.PI))*2/3;
+  dLng+=(20*Math.sin(x*Math.PI)+40*Math.sin(x/3*Math.PI))*2/3;
+  dLng+=(150*Math.sin(x/12*Math.PI)+300*Math.sin(x/30*Math.PI))*2/3;
+  const r=lat/180*Math.PI,magic=1-ee*Math.sin(r)*Math.sin(r),sm=Math.sqrt(magic);
+  return{lat:lat+(dLat*180)/((a*(1-ee))/(magic*sm)*Math.PI),lng:lng+(dLng*180)/(a/sm*Math.cos(r)*Math.PI)};
+}
+function haversine(lat1,lng1,lat2,lng2){
+  const R=6371,rad=x=>x*Math.PI/180,dLat=rad(lat2-lat1),dLng=rad(lng2-lng1);
+  const h=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function marketDist(m){return S.geo?+haversine(S.geo.lat,S.geo.lng,m.lat,m.lng).toFixed(1):m.dist}
+function mapSetMe(){
+  if(!MAP)return;
+  if(ME_MARK){MAP.removeLayer(ME_MARK);ME_MARK=null}
+  const p=S.geo?[S.geo.lat,S.geo.lng]:[36.0698,120.3842];
+  ME_MARK=L.marker(p,{icon:L.divIcon({className:'',html:'<div class="me-dot"></div>',iconSize:[14,14],iconAnchor:[7,7]}),zIndexOffset:500}).addTo(MAP);
+}
+function locateMe(silent){
+  if(!S.logged){if(!silent)toast('游客登录不能直接定位，请手动选择夜市或绑定登录');return}
+  if(!S.settings.locate){if(!silent)toast('定位授权已关闭，可在「设置→定位授权」开启');return}
+  if(!navigator.geolocation){if(!silent)toast('当前环境不支持实时定位，已按台东夜市展示');return}
+  if(!silent)toast('正在获取实时位置…');
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const g=wgs2gcj(pos.coords.latitude,pos.coords.longitude);
+    S.geo={lat:g.lat,lng:g.lng};save();
+    if(S.view==='home')render();else mapSetMe();
+    toast('已获取实时位置，附近夜市按真实距离重排');
+  },()=>{if(!silent)toast('未获取到实时位置，已按台东夜市展示')},{enableHighAccuracy:false,timeout:6000,maximumAge:60000});
+}
+function initMap(){
+  const el=S_('map');if(!el)return;
+  if(MAP){try{MAP.remove()}catch(e){}MAP=null;ME_MARK=null}
+  if(typeof L==='undefined'){el.innerHTML='<div style="height:100%;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)">台东夜市 · 地图加载中</div>';return}
+  const c=S.geo?[S.geo.lat,S.geo.lng]:[36.0698,120.3842];
+  MAP=L.map('map',{center:c,zoom:15,zoomControl:false,attributionControl:false,touchZoom:true,scrollWheelZoom:true,dragging:true});
+  L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',{subdomains:'1234',maxZoom:18}).addTo(MAP);
+  DB.markets.forEach(m=>{
+    const ic=L.divIcon({className:'',html:'<div class="mk"><div class="d">'+(m.rec?'荐':'摊')+'</div><div class="t">'+m.name+' '+marketDist(m)+'km</div></div>',iconSize:[88,44],iconAnchor:[44,44]});
+    L.marker([m.lat,m.lng],{icon:ic}).addTo(MAP).on('click',()=>{S.market=m.id;save();toast('已选 '+m.name);render()});
+  });
+  mapSetMe();
+  setTimeout(()=>{if(MAP)MAP.invalidateSize()},120);
+  if(!S.geo&&S.logged)locateMe(true);
+}
+function pickMarketManual(){openOv('<div class="dlg"><h3>手动选择夜市</h3><p>游客登录不获取实时位置，请直接选择要逛的夜市</p>'+
+ DB.markets.map(m=>'<button class="btn gh" onclick="closeOv();S.market=\''+m.id+'\';save();nav(\'market\')">'+m.name+' · '+m.dist+' km</button>').join('')+'</div>')}
+/* ============ 顾客端 ============ */
+function sortedMarkets(){
+  const a=DB.markets.slice();
+  if(S.marketSort==='距离')a.sort((x,y)=>marketDist(x)-marketDist(y));
+  else if(S.marketSort==='点亮数')a.sort((x,y)=>y.lights-x.lights);
+  else if(S.marketSort==='推荐')a.sort((x,y)=>(y.rec?1:0)-(x.rec?1:0)||(y.likes+(S.likedMarkets.includes(y.id)?1:0))-(x.likes+(S.likedMarkets.includes(x.id)?1:0)));
+  else if(S.marketSort==='评分')a.sort((x,y)=>parseFloat(y.rate)-parseFloat(x.rate));
+  return a;
+}
+function vHome(){
+  const mks=sortedMarkets().map(m=>{
+    const fav=S.favMarkets.includes(m.id),lik=S.likedMarkets.includes(m.id);
+    return '<div class="glass mc" onclick="openMarket(\''+m.id+'\')">'+
+      '<img src="'+m.photo+'" alt=""><div class="if"><h4>'+m.name+(m.rec?'<span class="rec">推荐</span>':'')+'</h4><div class="rt">'+m.rate+' · '+m.lights+' 人点亮</div><div class="tg">'+m.tag+'</div>'+
+      '<div class="acts"><span class="act '+(lik?'on':'')+'" onclick="event.stopPropagation();likeMarket(\''+m.id+'\')">'+icon('heart')+(m.likes+(lik?1:0))+'</span>'+
+      '<span class="act '+(fav?'on':'')+'" onclick="event.stopPropagation();favMarket(\''+m.id+'\')">'+icon('star')+(fav?'已收藏':'收藏')+'</span>'+
+      '<span class="act" onclick="event.stopPropagation();openShare(\''+m.name+'\')">'+icon('share')+'分享</span></div></div><span class="ds">'+marketDist(m)+' km</span></div>'}).join('');
+  return wrap('<div class="top"><span class="brand">探探摊</span><span class="loc" onclick="'+(S.logged?'locateMe()':'pickMarketManual()')+'">'+(S.logged?(S.geo?'◎ 已实时定位 · 点此刷新 ▾':'◎ 青岛 · 市北区 · 点此定位 ▾'):'◎ 手动选择夜市 ▾')+'</span></div>'+
+    '<div class="map" id="map" style="height:340px"></div>'+
+    '<div class="sec"><h3>附近夜市</h3><div class="sortwrap"><span style="font-size:11px;color:var(--red);cursor:pointer" onclick="toggleSort(\'market\')">'+S.marketSort+' ▾</span><div id="sortMenu"></div></div></div>'+mks,
+    navbar('home','guest'));
+}
+function toggleSort(k){const box=S_('sortMenu');if(!box)return;
+  if(box.innerHTML){box.innerHTML='';return}
+  const opts=k==='market'?['距离','点亮数','评分','推荐']:['热度','点亮数','到摊数','评分','营业中优先'];
+  box.innerHTML='<div class="sortmenu">'+opts.map(o=>'<div class="'+(S[k+'Sort']===o?'on':'')+'" onclick="setSort(\''+k+'\',\''+o+'\')">'+o+'</div>').join('')+'</div>';
+}
+function setSort(k,v){S[k+'Sort']=v;save();render();toast(k==='stall'?'已按'+v+'排序（热度＝点亮数×0.6＋到摊数×0.4）':'已按'+v+'排序')}
+function likeMarket(id){if(needLogin('推荐夜市'))return;S.likedMarkets=S.likedMarkets||[];const i=S.likedMarkets.indexOf(id);if(i>=0)S.likedMarkets.splice(i,1);else S.likedMarkets.push(id);save();rerenderKeep();toast(i>=0?'已取消推荐':'已推荐')}
+function favMarket(id){if(needLogin('收藏夜市'))return;S.favMarkets=S.favMarkets||[];const i=S.favMarkets.indexOf(id);if(i>=0)S.favMarkets.splice(i,1);else S.favMarkets.push(id);save();rerenderKeep();toast(i>=0?'已取消收藏':'已收藏')}
+function openMarket(id){S.market=id;save();nav('market')}
+function allReviews(){return DB.reviews.concat(S.myReviews||[])}
+function vMarket(){
+  const m=DB.markets.find(x=>x.id===S.market)||DB.markets[0];
+  const hots=DB.stalls.filter(x=>x.hot).slice(0,3).map(s=>'<div class="glass hr" onclick="openStall(\''+s.id+'\')"><img src="'+s.photo+'" alt=""><div class="nm">'+s.name+' <svg class="flame" viewBox="0 0 14 18"><path d="M7 1c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 3-6 0 2 1 3 2 3 1-2 0-5 0-7Z" fill="#F26522"/></svg></div><span class="sb">'+s.desc+'</span></div>').join('');
+  const revs=allReviews().slice().sort((a,b)=>((b.likes||0)+(S.likedRevs.includes(b.id)?1:0))-((a.likes||0)+(S.likedRevs.includes(a.id)?1:0))).slice(0,6).map(commentHtml).join('');
+  return wrap('<div class="top">'+BACK+'<span class="lk" onclick="openShare(\''+m.name+'\')">'+icon('share')+' 分享</span></div>'+
+    '<div class="hero" style="height:150px"><img src="'+m.photo+'" alt=""><span class="tag">'+m.name+' · 今晚 '+m.stalls+' 家开摊</span></div>'+
+    '<div class="dtabs" id="dtabs"><span data-t="overview" onclick="goTab(\'overview\')">概览</span><span data-t="hots" class="on" onclick="goTab(\'hots\')">今晚热摊</span><span data-t="reviews" onclick="goTab(\'reviews\')">街坊说</span></div>'+
+    '<div id="sec-overview"><div class="glass" style="padding:14px;margin-bottom:14px"><h2 style="font-size:19px;margin-bottom:6px">'+m.name+'</h2>'+
+    '<div style="font-size:12px;color:var(--red);font-weight:700;margin-bottom:6px">'+m.rate+' · '+m.lights+' 人点亮 · '+(m.likes+(S.likedMarkets.includes(m.id)?1:0))+' 人推荐</div>'+
+    '<div class="m" style="margin-bottom:10px">'+m.tag+'</div><div class="m">营业中 · 19:00 – 23:00</div><div class="m">市北区台东三路 · 地铁台东站 E 口</div></div></div>'+
+    '<div id="sec-hots"><div class="sec"><h3>今晚热摊</h3><span style="color:var(--red);cursor:pointer" onclick="nav(\'stalls\')">全部 ›</span></div>'+hots+'</div>'+
+    '<div id="sec-reviews"><div class="sec" style="margin-top:14px"><h3>街坊说</h3><span>按评价点赞数联动</span></div>'+revs+'</div>',
+    navbar('home','guest'));
+}
+function goTab(t){S.mTab=t;const w=document.querySelector('.view .wrap');const el=S_('sec-'+t);
+  document.querySelectorAll('#dtabs span').forEach(s=>s.classList.toggle('on',s.dataset.t===t));
+  if(w&&el)w.scrollTo({top:el.offsetTop-58,behavior:'smooth'});
+}
+function commentHtml(r){
+  const on=S.likedRevs.includes(r.id),n=(r.likes||0)+(on?1:0);
+  return '<div class="cmt"><div class="av">'+esc(r.avatar.charAt(0))+'</div><div class="bd">'+
+   '<div class="hd"><span class="nk">'+esc(r.avatar)+'</span>'+(r.lv?'<span class="lv">Lv'+r.lv+'</span>':'')+'<span class="tm">'+r.time+'</span></div>'+
+   '<div class="tx">'+esc(r.text)+'</div>'+
+   (r.photos&&r.photos.length?'<div class="ph">'+r.photos.map(p=>'<img src="'+p+'" alt="" onclick="viewPhoto(this.src)">').join('')+'</div>':'')+
+   '<div class="ft">'+(r.labels||[]).map(l=>'<span class="lbl'+(l==='到摊'?'':' g')+'">'+l+'</span>').join('')+
+   '<span class="like '+(on?'on':'')+'" onclick="likeReview(\''+r.id+'\')">'+icon('heart')+n+'</span></div></div></div>';
+}
+function likeReview(id){if(needLogin('点赞评价'))return;S.likedRevs=S.likedRevs||[];const i=S.likedRevs.indexOf(id);if(i>=0)S.likedRevs.splice(i,1);else S.likedRevs.push(id);save();rerenderKeep();toast(i>=0?'已取消点赞':'已点赞')}
+function openStall(id){S.stall=id;save();nav('stall')}
+function sortedStalls(){
+  const a=DB.stalls.slice();
+  const heat=s=>stallLights(s)*0.6+s.scans*0.4;
+  if(S.stallSort==='热度')a.sort((x,y)=>heat(y)-heat(x));
+  else if(S.stallSort==='点亮数')a.sort((x,y)=>stallLights(y)-stallLights(x));
+  else if(S.stallSort==='到摊数')a.sort((x,y)=>y.scans-x.scans);
+  else if(S.stallSort==='评分')a.sort((x,y)=>y.rate-x.rate);
+  else if(S.stallSort==='营业中优先')a.sort((x,y)=>(y.open?1:0)-(x.open?1:0)||stallLights(y)-stallLights(x));
+  return a;
+}
+function vStalls(){
+  const cats=['全部','小吃','烧烤','饮品','甜品'];
+  const list=sortedStalls().filter(s=>S.cat==='全部'||s.cat===S.cat).map((s,i)=>{
+    const fav=S.favs.includes(s.id);
+    return '<div class="card '+(s.open?'':'off')+' '+(i%3===1?'img-tall':'')+'" onclick="openStall(\''+s.id+'\')">'+
+      '<img src="'+s.photo+'" alt="">'+
+      (s.open?'':'<span class="closed">休息中</span>')+
+      '<span class="star" style="color:'+(fav?'var(--gold)':'#D6CEC4')+'" onclick="event.stopPropagation();toggleFav(\''+s.id+'\')">'+(fav?'★':'☆')+'</span>'+
+      '<div class="bd"><div class="nmRow"><h4>'+s.name+(s.hot?'<svg class="flame" style="display:inline;width:11px;height:14px;margin-left:4px;vertical-align:-2px" viewBox="0 0 14 18"><path d="M7 1c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 3-6 0 2 1 3 2 3 1-2 0-5 0-7Z" fill="#F26522"/></svg>':'')+'</h4>'+
+      (s.open?'':'<span class="urgeMini '+(urgedTonight(s.id)?'done':'')+'" onclick="event.stopPropagation();urgeStall(\''+s.id+'\')">'+(urgedTonight(s.id)?'已盼出摊':'盼出摊')+'</span>')+'</div>'+
+      '<div class="meta"><b>'+(s.open?stallLights(s)+' 盏灯':'0 盏灯')+'</b><span>· 到摊 '+s.scans+' 人</span></div>'+
+      '<div class="meta" style="margin-top:3px">'+(s.open?s.zone+' · 营业中':s.zone+' · 今晚休息')+'</div>'+
+      '<span class="cert">已亮证</span></div></div>'}).join('');
+  return wrap('<div class="top">'+BACK+'<div class="sortwrap"><span style="font-size:11px;color:var(--muted);cursor:pointer" onclick="toggleSort(\'stall\')">'+S.stallSort+' ▾</span><div id="sortMenu"></div></div></div>'+
+    '<h2 style="font-size:19px;margin:5px 0 14px">台东夜市</h2>'+
+    '<div class="cats">'+cats.map(c=>'<div class="cat '+(S.cat===c?'hi':'')+'" onclick="S.cat=\''+c+'\';save();render()">'+c+'</div>').join('')+'</div>'+
+    '<div class="wf">'+list+'</div>',navbar('stalls','guest'));
+}
+function toggleFav(id){if(needLogin('收藏摊位'))return;const i=S.favs.indexOf(id);if(i>=0)S.favs.splice(i,1);else S.favs.push(id);save();rerenderKeep();toast(i>=0?'已取消收藏':'已收藏')}
+// 点亮＝到摊后发布至少一条评价（标签/文字/照片任一），同一摊每人每天限一次；展示数＝预置基数＋本账号真实新增点亮
+function stallLights(s){return s.likes+(S.myLights||[]).filter(l=>l.stall===s.id).length}
+function urgeKey(id){return id+'|'+today()}
+function urgedTonight(id){return (S.myUrges||[]).some(u=>u.key===urgeKey(id))}
+function urgeStall(id){
+  if(needLogin('提醒摊主出摊'))return;
+  const k=urgeKey(id),s=DB.stalls.find(x=>x.id===id);if(!s)return;
+  if(urgedTonight(id)){toast('今晚已提醒过这个摊，出摊后会通知你');return}
+  S.urges=S.urges||{};const n=(S.urges[k]||0)+1;
+  if(n>20){toast('今晚想这个摊的顾客已经很多啦');return}
+  S.urges[k]=n;S.myUrges.unshift({key:k,stall:id,time:'刚刚'});
+  save();rerenderKeep();toast('已提醒摊主，今晚出摊提醒已送达');
+}
+function vStall(){
+  const s=DB.stalls.find(x=>x.id===S.stall)||DB.stalls[0];
+  const revs=allReviews().filter(r=>r.stall===s.id).slice().sort((a,b)=>((b.likes||0)+(S.likedRevs.includes(b.id)?1:0))-((a.likes||0)+(S.likedRevs.includes(a.id)?1:0)));
+  const detail=revs.map(commentHtml).join('')||'<p class="m" style="padding:24px 0">还没有人点亮这个摊，来做第一个吧</p>';
+  const lit=litToday(s.id);
+  const compose='<div class="compose"><div class="lb">标签</div><div class="chips">'+
+    ['好吃','新鲜','份量少','偏贵','不用等','分量足'].concat(S.customTags||[]).map(c=>'<span class="cp" onclick="toggleChip(this)">'+esc(c)+'</span>').join('')+
+    '<span class="cp add" onclick="openCustomChip()">＋</span></div><div id="prev" class="prev"></div>'+
+    '<div class="inp"><input id="rtext" placeholder="补充说明"><label class="cam" title="上传照片">'+icon('cam')+'<input type="file" id="rfile" accept="image/*" multiple style="display:none" onchange="onFiles(this)"></label>'+
+    '<div class="send" onclick="sendReview()" title="发送">'+icon('send')+'</div></div>'+
+    (lit?'<div style="font-size:10px;color:var(--muted);text-align:center;margin-top:6px">今天已点亮，明天可再来</div>':'')+'</div>';
+  const fav=S.favs.includes(s.id);
+  const ann=(S.announceDate===today()&&S.announce)?'<div class="glass" style="padding:10px 12px;margin-bottom:14px;display:flex;align-items:center;gap:8px"><span class="tagb">摊主公告</span><span style="font-size:11px;flex:1">'+esc(S.announce)+'</span></div>':'';
+  const urged=urgedTonight(s.id),urgeN=(S.urges||{})[urgeKey(s.id)]||0;
+  const urgeBar=s.open?'':'<div class="urgeBar"><div class="ub"><b>'+(urged?'今晚已提醒摊主':'今晚还没出摊？')+'</b><span>'+(urged?'已送达 · 摊主会收到人数提醒，不显示是谁':'盼出摊 · 仅提醒一次，不打扰、不计入信誉分'+(urgeN?'（今晚 '+urgeN+' 位顾客盼出摊）':''))+'</span></div><button class="ubtn '+(urged?'done':'')+'" onclick="'+(urged?'toast(\'今晚已提醒过，出摊后会通知你\')':'urgeStall(\''+s.id+'\')')+'">'+(urged?'已盼出摊':'盼出摊')+'</button></div>';
+  return wrap('<div class="top">'+BACK+'<div style="display:flex;align-items:center;gap:12px"><span class="lk" onclick="favStallQuick(\''+s.id+'\')" style="color:'+(fav?'var(--gold)':'var(--muted)')+'">'+icon('star')+'</span><span class="lk" onclick="openShare(\''+s.name+'\')">'+icon('share')+' 分享</span><span class="lk" onclick="openReport()">反馈</span></div></div>'+
+    '<div class="hero"><img src="'+s.photo+'" alt=""><span class="tag">摊位实拍 · 到摊可信</span></div>'+
+    '<div class="sname">'+s.name+' <span class="badge '+(s.open?'':'rest')+'">'+(s.open?'营业中':'休息中')+'</span></div>'+
+    '<div style="font-size:11px;color:var(--muted);margin-bottom:16px">'+s.scans+' 人扫过 · '+stallLights(s)+' 人点亮 · '+s.zone+'</div>'+
+    ann+urgeBar+'<div class="sec"><h3>街坊说</h3><span>'+revs.length+' 条 · 按点赞排序</span></div>'+detail+
+    '<div style="height:155px"></div>',compose);
+}
+function favStallQuick(id){if(needLogin('收藏摊位'))return;if(!S.favs.includes(id)){S.favs.push(id);toast('已收藏')}else{S.favs=S.favs.filter(x=>x!==id);toast('已取消收藏')}save();rerenderKeep()}
+let PENDING_PHOTOS=[];
+function onFiles(input){if(!S.logged){toast('请先登录');input.value='';return}for(const f of input.files){const r=new FileReader();r.onload=e=>{PENDING_PHOTOS.push(e.target.result);drawPrev()};r.readAsDataURL(f)}input.value=''}
+function drawPrev(){const p=S_('prev');if(p)p.innerHTML=PENDING_PHOTOS.map((x,i)=>'<span style="position:relative"><img src="'+x+'"><b style="position:absolute;right:0;top:0;cursor:pointer;background:rgba(0,0,0,.5);color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;display:flex;align-items:center;justify-content:center" onclick="PENDING_PHOTOS.splice('+i+',1);drawPrev()">×</b></span>').join('')}
+function toggleChip(el){if(needLogin('选择标签'))return;el.classList.toggle('hi')}
+function openCustomChip(){if(needLogin('添加自定义标签'))return;openOv('<div class="dlg"><h3>添加标签</h3><p>写下一个你想给这个摊的标签</p><div class="fld"><input id="ctag" placeholder="例如：酱香足 / 老板热情" maxlength="8"></div><div class="row"><button class="btn gh" onclick="closeOv()">取消</button><button class="btn" onclick="addCustomChip()">添加</button></div></div>')}
+function addCustomChip(){if(!S.logged){needLogin('添加自定义标签');return}const v=(S_('ctag')&&S_('ctag').value||'').trim();if(!v){toast('请输入标签');return}
+  S.customTags=S.customTags||[];if(!S.customTags.includes(v))S.customTags.push(v);save();closeOv();render();toast('已添加标签：'+v)}
+function sendReview(){
+  if(S.mode!=='guest'){toast('摊主/管理者身份不能发布顾客评价，请切换顾客身份');return}
+  if(needLogin('留下你的点亮')) return;
+  if(litToday(S.stall)){toast('今天已点亮过这个摊，明天可再来');return}
+  const chips=[...document.querySelectorAll('.compose .cp.hi')].map(e=>e.textContent.trim());
+  const text=(S_('rtext')&&S_('rtext').value||'').trim();
+  if(!chips.length&&!text&&!PENDING_PHOTOS.length){toast('选个标签或写点什么吧');return}
+  const isFirst=!DB.reviews.some(r=>r.stall===S.stall)&&!S.myReviews.some(r=>r.stall===S.stall);
+  S.myReviews.push({id:'u'+Date.now(),stall:S.stall,avatar:S.profile.nick,lv:1,likes:0,text:text||chips.join(' · '),photos:PENDING_PHOTOS.slice(),labels:chips.length?chips.concat(['到摊']):['到摊'],time:'刚刚',verified:true});
+  S.myLights.push({stall:S.stall,label:chips.join('/')||'文字评价',time:'刚刚'});
+  S.litDays=S.litDays||{};S.litDays[S.stall]=today();
+  PENDING_PHOTOS=[];save();
+  openOv('<div class="res"><div class="lamp"></div><h3>'+(isFirst?'恭喜你第一个点亮该摊':'点亮成功')+'</h3><p>'+(isFirst?'这一摊因你而亮':'谢谢你的这一盏灯')+'</p><div class="cring" onclick="closeOv();render()">'+icon('x').replace('stroke-width="1.7"','stroke-width="1.8"')+'</div></div>');
+}
+function quickReview(){sendReview()}
+function openReport(){if(needLogin('提交反馈'))return;nav('report')}
+function pickReportCat(el,c){S.reportCat=c;document.querySelectorAll('.cats .cat').forEach(x=>x.classList.remove('hi'));el.classList.add('hi')}
+function vReport(){S.reportCat=S.reportCat||'食品安全';
+  return wrap('<div class="top">'+BACK+'<span class="ttl">举报反馈</span><span style="width:30px"></span></div>'+
+    '<div class="cats" style="margin-top:14px">'+['食品安全','卫生脏乱','价格欺诈','违规经营'].map(c=>'<div class="cat '+(S.reportCat===c?'hi':'')+'" onclick="pickReportCat(this,\''+c+'\')">'+c+'</div>').join('')+'</div>'+
+    '<div class="fld" style="margin-top:12px"><textarea id="rptxt" placeholder="请真实填写您的反馈"></textarea></div>'+
+    '<div class="fld"><label>上传照片</label><label class="pickBtn" for="rpfile">选择照片</label><input type="file" id="rpfile" accept="image/*" multiple style="display:none" onchange="onReportFiles(this)"><div id="rpPrev" class="prev" style="margin-top:9px"></div></div>'+
+    '<button class="btn" onclick="submitReport()">提交</button>'+
+    '<div class="notice"><h4>举报须知</h4><p>· 请如实填写，对举报内容的真实性负责，不得捏造事实<br>· 请勿就同一事项重复举报<br>· 平台将对举报人信息严格保密</p><div class="hotline">举报热线 400-860-1238</div></div>',null,true);
+}
+let REPORT_PHOTOS=[];
+function onReportFiles(input){for(const f of input.files){const r=new FileReader();r.onload=e=>{REPORT_PHOTOS.push(e.target.result);drawReportPrev()};r.readAsDataURL(f)}input.value=''}
+function drawReportPrev(){const p=S_('rpPrev');if(p)p.innerHTML=REPORT_PHOTOS.map((x,i)=>'<span style="position:relative;display:inline-block"><img src="'+x+'"><b style="position:absolute;right:-5px;top:-5px;cursor:pointer;background:rgba(43,35,32,.72);color:#fff;border-radius:50%;width:16px;height:16px;font-size:11px;display:flex;align-items:center;justify-content:center" onclick="REPORT_PHOTOS.splice('+i+',1);drawReportPrev()">×</b></span>').join('')}
+function submitReport(){const t=(S_('rptxt')&&S_('rptxt').value||'').trim();if(!t){toast('请填写反馈内容');return}
+  S.feedbacks.unshift({id:'f'+Date.now(),stall:DB.stalls.find(s=>s.id===S.stall).name,type:S.reportCat||'食品安全',text:t,photos:REPORT_PHOTOS.slice(),status:'已收到',time:'刚刚',canUndo:true});REPORT_PHOTOS=[];save();
+  openOv('<div class="dlg"><h3>提交成功</h3><p>感谢您的反馈<br>我们将尽快处理！</p><button class="btn" onclick="closeOv();nav(\'msg\')">确认</button></div>')}
+function vMsg(){
+  const fb=S.feedbacks.map(f=>'<div class="glass li" onclick="S.curFb=\''+f.id+'\';nav(\'fdetail\')"><i style="width:9px;height:9px;border-radius:50%;background:'+(f.status==='已撤销'?'var(--muted)':'var(--coral)')+';display:block"></i><div style="flex:1"><div class="g">'+(f.status==='已撤销'?'反馈已撤销':'进度有更新')+'</div><div class="m">'+esc(f.stall)+' · '+f.status+'</div></div><span class="m">'+f.time+'</span></div>').join('');
+  const lights=(S.myLights||[]).map(l=>{
+    const st=(DB.stalls.find(s=>s.id===l.stall)||{}).name||'摊位';
+    const myRev=(S.myReviews||[]).find(r=>r.stall===l.stall);
+    const likes=myRev?((myRev.likes||0)+(S.likedRevs.includes(myRev.id)?1:0)):0;
+    if(!likes)return '';
+    return '<div class="glass li" onclick="openStall(\''+(l.stall||'s1')+'\')"><i style="width:9px;height:9px;border-radius:50%;background:var(--gold);display:block"></i><div style="flex:1"><div class="g">你的灯被看见了</div><div class="m">'+esc(st)+' · 获得 '+likes+' 个赞</div></div><span class="m">'+l.time+'</span></div>';
+  }).join('');
+  const urges=(S.myUrges||[]).map(u=>{
+    const st=(DB.stalls.find(s=>s.id===u.stall)||{}).name||'摊位';
+    return '<div class="glass li" onclick="openStall(\''+u.stall+'\')"><i style="width:9px;height:9px;border-radius:50%;background:var(--violet);display:block"></i><div style="flex:1"><div class="g">出摊提醒已送达</div><div class="m">'+esc(st)+' · 摊主将收到人数提醒</div></div><span class="m">'+u.time+'</span></div>';
+  }).join('');
+  const items=fb+lights+urges||'<p class="m" style="text-align:center;padding:40px 0">暂无消息，点亮或反馈后会有真实提醒</p>';
+  return wrap('<div class="top"><h2 style="font-size:19px;color:var(--red)">消息</h2><span class="lk" onclick="openShare(\'探探摊 · 真实评价\')">'+icon('share')+' 分享</span></div><div style="margin-top:14px">'+items+'</div>',navbar('msg','guest'));
+}
+function vMine(){
+  if(!S.logged){openOv('<div class="dlg"><h3>请您先登录！</h3><p>'+(S.visitor?'当前为游客登录，仅可浏览；绑定登录后可查看点亮、收藏与反馈':'登录后查看我的点亮与反馈')+'</p><button class="btn" onclick="closeOv();goLogin()">微信快捷登录</button><button class="btn gh" onclick="closeOv()">暂不</button></div>');return wrap('',navbar('mine','guest'))}
+  const p=S.profile;
+  const favN=S.favs.length+S.favMarkets.length,likeN=(S.likedRevs||[]).length+(S.likedMarkets||[]).length;
+  return wrap('<div style="display:flex;align-items:center;gap:12px;padding:8px 4px 18px;cursor:pointer" onclick="nav(\'myinfo\')">'+
+    (p.avatar?'<img class="av" src="'+p.avatar+'">':'<div class="av">'+esc(p.nick.charAt(0))+'</div>')+
+    '<div style="flex:1"><div style="font-size:15px;font-weight:700">'+esc(p.nick)+'</div><div class="m">顾客 · '+(p.realname?'已实名':'未实名')+'</div></div>'+
+    '<div class="tagb" onclick="event.stopPropagation();switchIdentity()">⇄ 切换身份</div></div>'+
+    '<div class="glass li" onclick="nav(\'myfav\')">我的收藏'+(favN?'<span class="m" style="margin-left:auto">'+favN+'</span>':'')+'<span class="ar">›</span></div>'+
+    '<div class="glass li" onclick="nav(\'mylike\')">我的点赞'+(likeN?'<span class="m" style="margin-left:auto">'+likeN+'</span>':'')+'<span class="ar">›</span></div>'+
+    '<div class="glass li" onclick="nav(\'myfeedback\')">我的反馈<span class="ar">›</span></div>'+
+    '<div class="glass li" onclick="nav(\'mylight\')">我的点亮<span class="ar">›</span></div>'+
+    '<div class="glass li" onclick="nav(\'myinfo\')">我的信息<span class="ar">›</span></div>'+
+    '<div class="glass li" onclick="nav(\'settings\')">设置<span class="ar">›</span></div>',navbar('mine','guest'));
+}
+function vMyLikes(){
+  const revs=(S.likedRevs||[]).map(id=>allReviews().find(r=>r.id===id)).filter(Boolean).map(r=>'<div class="glass li" onclick="openStall(\''+r.stall+'\')"><div style="flex:1"><div class="g">'+esc(r.avatar)+' 的评价</div><div class="m">'+esc(r.text)+'</div></div><span class="ar">›</span></div>').join('');
+  const mks=(S.likedMarkets||[]).map(id=>DB.markets.find(m=>m.id===id)).filter(Boolean).map(m=>'<div class="glass li" onclick="openMarket(\''+m.id+'\')"><div style="flex:1"><div class="g">'+m.name+'</div><div class="m">推荐的夜市</div></div><span class="ar">›</span></div>').join('');
+  return wrap(backBar('我的点赞','mine')+(revs||mks?'':'<p class="m" style="text-align:center;padding:34px 0">还没有点赞，去街坊说里点个爱心吧</p>')+
+   (revs?'<div class="sec"><h3>点赞的评价</h3></div>'+revs:'')+(mks?'<div class="sec" style="margin-top:16px"><h3>推荐的夜市</h3></div>'+mks:''));
+}
+function vMyFav(){
+  const st=S.favs.map(id=>DB.stalls.find(s=>s.id===id)).filter(Boolean).map(s=>'<div class="glass hr" onclick="openStall(\''+s.id+'\')"><img src="'+s.photo+'"><div class="nm">'+s.name+'</div><span class="sb">'+stallLights(s)+' 人点亮</span></div>').join('');
+  const mk=S.favMarkets.map(id=>DB.markets.find(m=>m.id===id)).filter(Boolean).map(m=>'<div class="glass hr" onclick="openMarket(\''+m.id+'\')"><img src="'+m.photo+'"><div class="nm">'+m.name+'</div><span class="sb">'+marketDist(m)+' km</span></div>').join('');
+  return wrap(backBar('我的收藏','mine')+(st||mk?'':'<p class="m" style="text-align:center;padding:34px 0">还没有收藏，去逛摊点一下星标吧</p>')+
+   (st?'<div class="sec"><h3>收藏的摊位</h3></div>'+st:'')+(mk?'<div class="sec" style="margin-top:16px"><h3>收藏的夜市</h3></div>'+mk:''));
+}
+function vMyLight(){return wrap(backBar('我的点亮','mine')+'<p class="m" style="text-align:center;margin:8px 0 15px">点击查看详情</p>'+
+  (S.myLights.length?S.myLights.map(l=>'<div class="glass li" onclick="openStall(\''+(l.stall||'s1')+'\')"><div style="flex:1"><div class="g">'+(DB.stalls.find(s=>s.id===l.stall)||DB.stalls[0]).name+'</div><div class="m">'+esc(l.label)+'</div></div><span class="m">'+l.time+'</span><span class="ar">›</span></div>').join(''):'<p class="m" style="text-align:center;padding:30px 0">还没有点亮记录</p>'))}
+function vMyFeedback(){return wrap(backBar('我的反馈','mine')+
+  S.feedbacks.map(f=>'<div class="glass li" onclick="S.curFb=\''+f.id+'\';nav(\'fdetail\')"><div style="flex:1"><div class="g">'+esc(f.stall)+' · '+f.type+'</div><div class="m">'+f.status+'</div></div><span class="m">'+f.time+'</span><span class="ar">›</span></div>').join(''))}
+function vFDetail(){const f=S.feedbacks.find(x=>x.id===S.curFb)||S.feedbacks[0];if(!f)return wrap(backBar('反馈详情','msg'));
+  const revoked=f.status==='已撤销',busy=!revoked&&(f.status==='处理中'||f.status==='已处理');
+  const steps=revoked?[['已收到','19:10',true],['已撤销',f.undoTime||'刚刚',true]]:
+    [['已收到','19:10',true],['处理中',busy?'21:30':'--',busy],['已处理',f.status==='已处理'?'完成':'--',f.status==='已处理']];
+  return wrap(backBar('反馈详情','msg')+
+    '<div class="m" style="margin:12px 0 7px">你的反馈</div><div class="glass" style="padding:14px;margin-bottom:16px"><span class="tagb">'+f.type+'</span><b style="margin-left:8px;font-size:13px">'+f.stall+'</b>'+
+    '<div style="font-size:12px;margin:10px 0">'+esc(f.text)+'</div>'+
+    (f.photos&&f.photos.length?'<div style="display:flex;gap:6px;margin-bottom:10px">'+f.photos.map(p=>'<img src="'+p+'" style="width:60px;height:46px;border-radius:8px;object-fit:cover;cursor:zoom-in" onclick="viewPhoto(this.src)">').join('')+'</div>':'')+
+    '<div class="m">'+f.time+'</div></div>'+
+    '<div class="m" style="margin-bottom:9px">处理进度</div>'+
+    steps.map(s=>'<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px"><span style="width:10px;height:10px;border-radius:50%;background:'+(s[2]?(revoked?'var(--muted)':'var(--red)'):'var(--line)')+'"></span><span style="flex:1;font-size:12px;color:'+(s[2]?'var(--ink)':'var(--muted)')+'">'+s[0]+'</span><span class="m">'+s[1]+'</span></div>').join('')+
+    '<div class="glass li" style="margin-top:10px"><span class="m">举报热线 400-860-1238</span></div>'+
+    (revoked?'<div class="glass li" style="margin-top:8px"><span class="m">该反馈已由你撤销，不再进入处理流程</span></div><button class="btn gh" style="opacity:.55;cursor:not-allowed" onclick="toast(\'该反馈已撤销\')">已撤销</button>':
+     '<div class="glass li" style="margin-top:8px"><span class="m">摊主回应：'+(f.reply||'暂无')+'</span></div>'+
+     (busy?'<button class="btn gh" style="opacity:.55;cursor:not-allowed" onclick="toast(\'受理后不可撤销\')">撤销该反馈（已受理）</button><p class="m" style="text-align:center;margin-top:8px">受理后不可撤销</p>':
+      '<button class="btn gh" onclick="undoFb(\''+f.id+'\')">撤销该反馈</button>')));
+}
+function undoFb(id){openOv('<div class="dlg"><h3>撤销这条反馈</h3><p>未被受理时可撤销；撤销后状态将显示为「已撤销」</p><div class="row"><button class="btn gh" onclick="closeOv()">取消</button><button class="btn" onclick="const f=S.feedbacks.find(x=>x.id===\''+id+'\');if(f){f.status=\'已撤销\';f.undoTime=\'刚刚\'}save();closeOv();render();toast(\'已撤销反馈\')">确认</button></div></div>')}
+function vMyInfo(){const p=S.profile;
+  return wrap(backBar('我的信息','mine')+
+   '<div style="text-align:center;padding:18px 0 16px;cursor:pointer" onclick="S_(\'pAvatar\').click()">'+
+   (p.avatar?'<img class="av" style="width:76px;height:76px;margin:0 auto" src="'+p.avatar+'">':'<div class="av" style="width:76px;height:76px;margin:0 auto;font-size:28px">'+esc(p.nick.charAt(0))+'</div>')+
+   '<div class="m" style="margin-top:8px">点击头像更换</div><input type="file" id="pAvatar" accept="image/*" style="display:none" onchange="upAvatar(this)"></div>'+
+   '<div class="fld"><label>昵称</label><input id="pNick" value="'+esc(p.nick)+'"></div>'+
+   '<div class="fld"><label>手机号（选填）</label><input id="pPhone" type="tel" inputmode="numeric" maxlength="11" value="'+esc(p.phone||'')+'" placeholder="选填"></div>'+
+   '<div class="glass li" style="cursor:default">身份状态<span class="m" style="margin-left:auto">'+(S.bound.merchant?'顾客＋摊主':(S.bound.manager?'顾客＋管理者':'顾客'))+'</span></div>'+
+   '<div class="glass li" style="cursor:default">实名状态<span class="m" style="margin-left:auto">'+(p.realname?'已实名':'未实名')+'</span></div>'+
+   (S.bound.merchant?'<div class="glass li" style="cursor:default">绑定摊位<span class="m" style="margin-left:auto">A区 08号 · 阿姐烤冷面</span></div>':'')+
+   '<div class="kpi"><div class="kp glass" style="cursor:pointer" onclick="nav(\'mylight\')"><b>'+S.myLights.length+'</b><span>点亮</span></div><div class="kp glass" style="cursor:pointer" onclick="nav(\'myfeedback\')"><b>'+S.feedbacks.length+'</b><span>反馈</span></div><div class="kp glass" style="cursor:pointer" onclick="nav(\'myfav\')"><b>'+(S.favs.length+S.favMarkets.length)+'</b><span>收藏</span></div></div>'+
+   '<button class="btn" onclick="saveProfile()">保存</button>');
+}
+function upAvatar(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{S.profile.avatar=e.target.result;save();render();toast('头像已更新')};r.readAsDataURL(f)}
+function saveProfile(){const n=(S_('pNick')&&S_('pNick').value||'').trim();if(!n){toast('昵称不能为空');return}
+  const ph=(S_('pPhone')&&S_('pPhone').value||'').trim();
+  if(ph&&!/^1[3-9]\d{9}$/.test(ph)){toast('请输入正确的 11 位手机号');S_('pPhone').focus();return}
+  S.profile.nick=n;S.profile.phone=ph;save();toast('已保存');backTo('mine')}
+function vSettings(){return wrap(backBar('设置','mine')+
+  '<div class="glass li" onclick="nav(\'setNotice\')">消息通知<span style="margin-left:auto;color:'+(S.settings.notice?'var(--red)':'var(--muted)')+'">'+(S.settings.notice?'已开启':'已关闭')+'</span><span class="ar">›</span></div>'+
+  '<div class="glass li" onclick="nav(\'setLocate\')">定位授权<span style="margin-left:auto;color:'+(S.settings.locate?'var(--red)':'var(--muted)')+'">'+(S.settings.locate?'已开启':'已关闭')+'</span><span class="ar">›</span></div>'+
+  '<div class="glass li" onclick="nav(\'setPrivacy\')">隐私与个人信息<span class="ar">›</span></div>'+
+  '<div class="glass li" onclick="openOv(\'<div class=&quot;dlg&quot;><h3>清除缓存</h3><p>将清空本地演示数据并重新开始</p><div class=&quot;row&quot;><button class=&quot;btn gh&quot; onclick=&quot;closeOv()&quot;>取消</button><button class=&quot;btn&quot; onclick=&quot;reset()&quot;>确认清除</button></div></div>\')">清除缓存<span class="ar">›</span></div>'+
+  '<div class="glass li" onclick="nav(\'setAbout\')">关于探探摊<span class="ar">›</span></div>'+
+  '<button class="btn gh" style="margin-top:16px" onclick="reset()">重置演示数据</button>')}
+function vSetNotice(){return wrap(backBar('消息通知','settings')+
+  '<div class="glass li" onclick="S.settings.notice=!S.settings.notice;save();render()">反馈进度更新<span style="margin-left:auto;color:'+(S.settings.notice?'var(--red)':'var(--muted)')+'">'+(S.settings.notice?'已开启':'已关闭')+'</span></div>'+
+  '<div class="glass li" onclick="S.settings.lightPush=!S.settings.lightPush;save();render()">点亮提醒推送<span style="margin-left:auto;color:'+(S.settings.lightPush!==false?'var(--red)':'var(--muted)')+'">'+(S.settings.lightPush!==false?'已开启':'已关闭')+'</span></div>'+
+  '<div class="glass li" onclick="toast(\'管理方公告已开启\')">管理方公告<span style="margin-left:auto;color:var(--red)">已开启</span></div>')}
+function vSetLocate(){return wrap(backBar('定位授权','settings')+
+  '<div class="glass li" onclick="S.settings.locate=!S.settings.locate;save();render();if(S.settings.locate)locateMe()">使用当前位置<span style="margin-left:auto;color:'+(S.settings.locate?'var(--red)':'var(--muted)')+'">'+(S.settings.locate?'已开启':'已关闭')+'</span></div>'+
+  '<div class="notice"><h4>用途说明</h4><p>位置仅用于按距离排列附近夜市与地图展示，不存储行踪轨迹。不授权也可手动选择夜市，全部功能照常使用。</p></div>')}
+function vSetPrivacy(){return wrap(backBar('隐私与个人信息','settings')+
+  '<div class="notice"><h4>信息收集与使用</h4><p>· 微信授权仅获取 OpenID（微信身份标识），不采集手机号即可使用<br>· 前台展示昵称与头像，后台保留来源记录用于追溯<br>· 点亮与反馈记录保存在本地演示数据，可随时清除<br>· 平台对举报人信息严格保密</p></div>'+
+  '<div class="glass li" onclick="nav(\'myinfo\')">编辑个人信息<span class="ar">›</span></div>')}
+function vSetAbout(){return wrap(backBar('关于探探摊','settings')+
+  '<div class="glass" style="padding:18px;margin-top:10px"><h3 style="color:var(--red);font-size:17px;margin-bottom:10px">探探摊</h3>'+
+  '<p class="m" style="line-height:1.9">一份摊位档案，让顾客敢选、摊主可信、管理者查得准。<br><br>顾客借真实评价提高选摊决策的准确性，摊主凭一张码完成亮证并拿到当晚回报，管理者据顾客反馈汇聚指引精准巡查。<br><br>版本 1.0 · 三方信任管理工具</p>'+
+  '<div class="hotline">举报热线 400-860-1238</div></div>')}
+/* ============ 摊主端 ============ */
+function vToday(){
+  const td=today(),uList=Object.keys(S.urges||{}).filter(k=>k.endsWith('|'+td)).map(k=>({id:k.split('|')[0],n:S.urges[k]}));
+  const uHtml=uList.length?'<div class="sec" style="margin-top:16px"><h3>今晚盼你出摊</h3><span>仅显示人数</span></div>'+uList.map(u=>'<div class="glass li" style="cursor:default"><span class="tagb">'+u.n+' 位顾客</span><span style="flex:1;margin-left:9px;font-size:12px">'+esc((DB.stalls.find(s=>s.id===u.id)||{}).name||'摊位')+'</span></div>').join('')+'<p class="m" style="margin:-4px 0 14px">不显示提醒人身份，不计入信誉分</p>':'';
+  return wrap('<div class="top"><span class="brand">我的摊</span><span class="lk" onclick="switchIdentity()">⇄ 身份</span></div>'+
+ '<div class="kpi" style="margin-top:14px"><div class="kp glass"><b>43</b><span>今晚被扫</span></div><div class="kp glass"><b>'+stallLights(DB.stalls[0])+'</b><span>点亮</span></div><div class="kp glass"><b>2</b><span>反馈</span></div></div>'+uHtml+
+ '<div class="sec"><h3>公告 · 每日限一次</h3><span>置顶给顾客</span></div>'+
+ '<div class="glass" style="padding:14px"><div class="m" style="margin-bottom:8px">'+esc(S.announceDate===today()?(S.announce||'今日暂未发布公告'):'今日暂未发布公告')+'</div>'+
+ '<button class="btn sm" onclick="doOverall()">'+(S.announceDate===today()&&S.announce?'修改公告':'发布公告')+'</button></div>'+
+ '<div class="sec" style="margin-top:16px"><h3>最新评价</h3></div>'+DB.reviews.slice(0,2).map(r=>'<div class="glass" style="padding:13px;margin-bottom:10px"><div style="display:flex"><span class="g">'+r.avatar+'</span><span class="m" style="margin-left:auto">'+r.time+'</span></div><div style="font-size:12px;margin:8px 0">'+r.text+'</div>'+(S.replies.includes(r.id)?'<div class="tagb ok">摊主已回应</div>':'<button class="btn sm gh" onclick="doReply(\''+r.id+'\')">回应</button>')+'</div>').join('')+'<div style="height:80px"></div>',navbar('today','merchant'))}
+function doOverall(){const cur=S.announceDate===today()?(S.announce||''):'';
+  openOv('<div class="dlg"><h3>公告 · 每日限一次</h3><p>每日可发布一条公告置顶给顾客，发布后当天仍可修改</p><div class="fld"><input id="otxt" maxlength="60" value="'+esc(cur)+'" placeholder="例如：今天酱备足了，欢迎大家"></div><button class="btn" onclick="if(S_(\'otxt\').value.trim()){S.announce=S_(\'otxt\').value.trim();S.announceDate=today();save();closeOv();render();toast(\''+(cur?'公告已修改':'公告已发布')+'\')}">'+(cur?'保存修改':'发布公告')+'</button></div>')}
+function doReply(id){openOv('<div class="dlg"><h3>回应这条评价</h3><p>每条 1 次，提交后不可修改</p><div class="fld"><input id="rtxt" placeholder="写一句回应"></div><button class="btn" onclick="if(S_(\'rtxt\').value.trim()){S.replies.push(\''+id+'\');save();closeOv();toast(\'已回应\')}">发布</button></div>')}
+function vReview(){return wrap('<div class="top"><span class="brand">评价回应</span><span class="lk" onclick="switchIdentity()">⇄ 身份</span></div><div style="margin-top:14px">'+
+  DB.reviews.map(r=>'<div class="cmt"><div class="av">'+esc(r.avatar.charAt(0))+'</div><div class="bd"><div class="hd"><span class="nk">'+esc(r.avatar)+'</span><span class="tm">'+r.time+'</span></div><div class="tx">'+esc(r.text)+'</div>'+
+  (S.replies.includes(r.id)?'<div class="tagb ok">摊主已回应</div>':'<button class="btn sm gh" onclick="doReply(\''+r.id+'\')">回应</button>')+'</div></div>').join('')+'</div>',navbar('review','merchant'))}
+function vBook(){const inc=parseFloat(S.book.income||0)||0,cost=parseFloat(S.book.cost||0)||0;
+  return wrap('<div class="top"><span class="brand">今晚记账</span><span class="lk" onclick="switchIdentity()">⇄ 身份</span></div>'+
+  '<div class="kpi" id="bookKpi" style="margin-top:14px;grid-template-columns:1fr 1fr 1fr"><div class="kp glass"><b>'+inc+'</b><span>营业额</span></div><div class="kp glass"><b>'+cost+'</b><span>成本</span></div><div class="kp glass"><b>'+(inc-cost)+'</b><span>结余</span></div></div>'+
+  '<div class="fld"><label>营业额（元）</label><input id="bInc" type="number" value="'+esc(S.book.income)+'" oninput="updBook()" placeholder="0"></div>'+
+  '<div class="fld"><label>成本（元）</label><input id="bCost" type="number" value="'+esc(S.book.cost)+'" oninput="updBook()" placeholder="0"></div>'+
+  '<div class="notice"><p>仅自己可见，不进信誉分、不公开</p></div>',navbar('book','merchant'))}
+function updBook(){S.book.income=S_('bInc').value;S.book.cost=S_('bCost').value;save();
+  const a=parseFloat(S.book.income)||0,b=parseFloat(S.book.cost)||0,k=document.querySelectorAll('#bookKpi .kp b');
+  if(k[0])k[0].textContent=a;if(k[1])k[1].textContent=b;if(k[2])k[2].textContent=a-b}
+function vMProgress(){return wrap(backBar('有关进度','mine')+'<div style="margin-top:16px">'+
+  S.inspections.map(i=>'<div class="glass" style="padding:14px;margin-bottom:11px"><div style="display:flex"><span class="tagb">'+i.level+'</span><b style="margin-left:9px;font-size:13px">'+i.stall+'</b><span class="m" style="margin-left:auto">'+(i.done?'已完成':'待处理')+'</span></div><div class="m" style="margin-top:9px">'+i.desc+'</div></div>').join('')+
+  (S.inspections.some(i=>i.done)?'<button class="btn" onclick="toast(\'已确认知晓\')">我已知晓</button>':'')+'</div>',navbar('mine','merchant'))}
+function vMerchantMine(){return wrap('<div style="display:flex;align-items:center;gap:12px;padding:8px 4px 18px;cursor:pointer" onclick="nav(\'myinfo\')"><div class="av">摊</div><div><div style="font-size:15px;font-weight:700">'+esc(S.profile.nick)+'</div><div class="m">摊主 · 已亮证 · A区08号</div></div><div class="tagb" style="margin-left:auto" onclick="event.stopPropagation();switchIdentity()">⇄ 切换身份</div></div>'+
+ '<div class="glass li" onclick="nav(\'mprogress\')">有关进度<span class="ar">›</span></div><div class="glass li" onclick="nav(\'myinfo\')">我的信息<span class="ar">›</span></div><div class="glass li" onclick="nav(\'settings\')">设置<span class="ar">›</span></div>',navbar('mine','merchant'))}
+/* ============ 管理者端 ============ */
+function vBoard(){const pend=S.inspections.filter(i=>!i.done).length,done=S.inspections.filter(i=>i.done).length;
+ return wrap('<div class="top"><span class="brand">值班看板</span><span class="lk" onclick="switchIdentity()">⇄ 身份</span></div>'+
+  '<div class="kpi" style="margin-top:14px"><div class="kp glass"><b>'+pend+'</b><span>待处理</span></div><div class="kp glass"><b>42</b><span>营业摊</span></div><div class="kp glass"><b>'+done+'</b><span>已巡查</span></div></div>'+
+  '<div class="sec"><h3>待处理置顶</h3><span>急件优先</span></div>'+S.inspections.filter(i=>!i.done).map(i=>'<div class="glass li" onclick="nav(\'pending\')"><span class="tagb">'+i.level+'</span><div style="flex:1;margin-left:9px"><div class="g" style="font-size:12px">'+i.stall+'</div><div class="m">'+i.desc+'</div></div><span class="ar">›</span></div>').join('')+
+  '<div class="sec" style="margin-top:16px"><h3>今晚热摊</h3></div>'+DB.stalls.filter(s=>s.hot).map(s=>'<div class="glass hr"><img src="'+s.photo+'"><div class="nm">'+s.name+'</div><span class="sb">'+stallLights(s)+' 人点亮</span></div>').join('')+'<div style="height:80px"></div>',navbar('board','manager'))}
+function vPending(){return wrap('<div class="top">'+BACK+'<span class="ttl">待处理</span><span style="width:30px"></span></div><div style="margin-top:14px">'+
+ S.inspections.map(i=>'<div class="glass" style="padding:14px;margin-bottom:11px"><div style="display:flex;align-items:center"><span class="tagb">'+i.level+'</span><b style="margin-left:9px;font-size:13px">'+i.stall+'</b><span class="m" style="margin-left:auto">'+(i.done?'已完成':'待处理')+'</span></div><div class="m" style="margin-top:9px">'+i.desc+'</div>'+(i.done?'':'<button class="btn sm" style="margin-top:11px" onclick="S.curIns=\''+i.id+'\';nav(\'inspect\')">去处理</button>')+'</div>').join('')+'</div>',navbar('pending','manager'))}
+function vInspect(){const i=S.inspections.find(x=>x.id===S.curIns)||S.inspections[0];const checks=['资质公示','索证索票','明码标价','现场卫生','食品快检'];
+ return wrap('<div class="top">'+BACK+'<span class="ttl">现场巡查 · '+(i?i.stall:'')+'</span><span style="width:30px"></span></div>'+
+  '<div style="margin-top:16px">'+checks.map(c=>'<label class="glass chk">'+c+'<input type="checkbox" data-chk="'+c+'"></label>').join('')+'</div>'+
+  '<div class="fld" style="margin-top:12px"><label>快检结果 / 巡查记录</label><textarea id="insNote" placeholder="填写现场情况"></textarea></div>'+
+  '<button class="btn" onclick="finishInspect(\''+(i?i.id:'')+'\')">提交并回填</button>',navbar('inspect','manager'))}
+function finishInspect(id){const i=S.inspections.find(x=>x.id===id);if(!i)return;i.done=true;i.result=S_('insNote').value.trim();
+ S.feedbacks.forEach(f=>f.status='已处理');save();
+ openOv('<div class="dlg"><h3>回填完成</h3><p>巡查结果已上传电子档案<br>顾客与摊主将同步看到</p><button class="btn" onclick="closeOv();nav(\'board\')">确认</button></div>')}
+function vManagerMine(){return wrap('<div style="display:flex;align-items:center;gap:12px;padding:8px 4px 18px"><div class="av" style="background:linear-gradient(135deg,#53626E,#8C6FD6)">管</div><div><div style="font-size:15px;font-weight:700">'+esc(S.profile.nick)+'</div><div class="m">管理者 · 白名单已验证</div></div><div class="tagb" style="margin-left:auto;cursor:pointer" onclick="switchIdentity()">⇄ 切换身份</div></div>'+
+ '<div class="glass li" onclick="nav(\'myinfo\')">我的信息<span class="ar">›</span></div><div class="glass li" onclick="nav(\'settings\')">设置<span class="ar">›</span></div>',navbar('mine','manager'))}
+/* ============ 扫码 ============ */
+function openScan(){openOv('<div class="scanbox"><div class="scanX" onclick="closeOv()">'+icon('x')+'</div><h3 style="font-size:16px;margin-bottom:5px">扫一扫</h3><p style="font-size:11px;color:var(--muted);margin-bottom:8px">探探摊 · 看今晚</p><div class="scanfr"><i></i><i></i><i></i><i></i><b></b></div><button class="btn" onclick="closeOv();openStall(\'s1\')">扫码成功 · 进入阿姐烤冷面</button></div>')}
+/* ============ 路由 ============ */
+function render(){
+  const v=S.view;let html='';
+  switch(v){
+    case 'home':html=vHome();break;case 'market':html=vMarket();break;case 'stalls':html=vStalls();break;case 'stall':html=vStall();break;
+    case 'report':html=vReport();break;case 'msg':html=vMsg();break;case 'mine':html=vMine();break;
+    case 'myfav':html=vMyFav();break;case 'mylike':html=vMyLikes();break;case 'mylight':html=vMyLight();break;case 'myfeedback':html=vMyFeedback();break;case 'fdetail':html=vFDetail();break;
+    case 'myinfo':html=vMyInfo();break;case 'settings':html=vSettings();break;
+    case 'setNotice':html=vSetNotice();break;case 'setLocate':html=vSetLocate();break;case 'setPrivacy':html=vSetPrivacy();break;case 'setAbout':html=vSetAbout();break;
+    case 'today':html=vToday();break;case 'review':html=vReview();break;case 'book':html=vBook();break;case 'mprogress':html=vMProgress();break;
+    case 'board':html=vBoard();break;case 'pending':html=vPending();break;case 'inspect':html=vInspect();break;
+    default:html=vHome();
+  }
+  if(v==='mine'&&S.mode==='merchant')html=vMerchantMine();
+  if(v==='mine'&&S.mode==='manager')html=vManagerMine();
+  app.innerHTML='<div class="view on">'+html+'</div>';
+  if(v==='stall')drawPrev();
+  if(v==='report')drawReportPrev();
+  if(v==='home')initMap();else{if(MAP){try{MAP.remove()}catch(e){}}MAP=null;ME_MARK=null}
+  if(v==='msg'&&!S.msgRead){S.msgRead=true;save()}
+  const w=document.querySelector('.view .wrap');
+  if(w&&v==='market')w.addEventListener('scroll',()=>{
+    const t=w.scrollTop;let cur='overview';
+    if(S_('sec-reviews')&&t>=S_('sec-reviews').offsetTop-70)cur='reviews';
+    else if(S_('sec-hots')&&t>=S_('sec-hots').offsetTop-70)cur='hots';
+    document.querySelectorAll('#dtabs span').forEach(s=>s.classList.toggle('on',s.dataset.t===cur));
+  });
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOv()});
+render();
+setTimeout(()=>{const sp=S_('splash');if(sp)sp.style.display='none';if(!S.onboarded)goLogin()},1300);
+</script>
+</body>
+</html>
